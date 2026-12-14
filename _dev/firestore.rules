@@ -1,0 +1,70 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 管理員：用 Google 帳號登入，Email 列在這裡
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in ADMIN_EMAILS;
+    }
+    function signedIn() { return request.auth != null; }
+    function ownerOf(gid) {
+      return exists(/databases/$(database)/documents/claims/$(gid))
+        && get(/databases/$(database)/documents/claims/$(gid)).data.uid == request.auth.uid;
+    }
+    function str(v, n) { return v is string && v.size() <= n; }
+    function tags(v) { return v is list && v.size() <= 14; }
+    function editable() { return ['name','brand','title','ind','bio','link','ph','em','pub','offer','seek','uid']; }
+    function validCard(d) {
+      return d is map && str(d.name, 40) && d.name.size() > 0
+        && (!('brand' in d) || str(d.brand, 80)) && (!('title' in d) || str(d.title, 60))
+        && (!('ind' in d) || str(d.ind, 20)) && (!('bio' in d) || str(d.bio, 300))
+        && (!('link' in d) || str(d.link, 200)) && (!('ph' in d) || str(d.ph, 30))
+        && (!('em' in d) || str(d.em, 120)) && (!('pub' in d) || d.pub is bool)
+        && (!('offer' in d) || tags(d.offer)) && (!('seek' in d) || tags(d.seek))
+        && d.uid == request.auth.uid;
+    }
+    function before(g) { return resource == null || !(g in resource.data) ? {} : resource.data[g]; }
+
+    // 名片修改：集中在 dir/s0、dir/s1，每位賓客一個欄位（欄位名＝賓客編號）
+    // 只有綁定該賓客的手機能改自己那一欄；管理員可隱藏、還原、新增
+    match /dir/{shard} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+      allow create, update: if signedIn()
+        && request.resource.data.last is string
+        && ownerOf(request.resource.data.last)
+        && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys()
+             .hasOnly([request.resource.data.last, 'last', 'at'])
+        && validCard(request.resource.data[request.resource.data.last])
+        && request.resource.data[request.resource.data.last].diff(before(request.resource.data.last)).affectedKeys().hasOnly(editable())
+        && before(request.resource.data.last).get('removed', false) != true;
+    }
+
+    // 綁定：第一支通過驗證的手機取得編輯權；只有本人與管理員看得到
+    match /claims/{gid} {
+      allow get: if signedIn() && (resource == null || resource.data.uid == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid','code','at'])
+        && request.resource.data.uid == request.auth.uid
+        && exists(/databases/$(database)/documents/secrets/$(gid))
+        && request.resource.data.code is string && request.resource.data.code.size() >= 4
+        && request.resource.data.code in [
+             get(/databases/$(database)/documents/secrets/$(gid)).data.ph,
+             get(/databases/$(database)/documents/secrets/$(gid)).data.ph4,
+             get(/databases/$(database)/documents/secrets/$(gid)).data.tk];
+      allow delete: if isAdmin();
+    }
+
+    // 驗證資料：任何人都讀不到，只給規則比對用
+    match /secrets/{gid} { allow read, write: if isAdmin(); }
+
+    // 手機／票券查詢：只能用雜湊值單筆查，不能列出
+    match /lookup/{key} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow write: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>大獅之夜｜服務台管理後台</title>
+<style>
+:root{--bg:#0d0b2a;--card:#17143d;--ink:#f3efe2;--mut:#aeb0d8;--gold:#c9a55c;--gold2:#f3dfa9;--pink:#e58fb8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:26px;margin:0 0 4px;color:var(--gold2)}
+.card{background:var(--card);border:1px solid #2d2963;border-radius:16px;padding:16px;margin:14px 0}
+.btn{min-height:44px;padding:8px 16px;border-radius:999px;border:0;background:linear-gradient(180deg,#f3dfa9,#c9a55c);color:#1a1440;font-weight:700;font-size:15px;cursor:pointer}
+.btn.g{background:transparent;border:1px solid var(--gold);color:var(--gold2)}
+.btn.d{background:transparent;border:1px solid var(--pink);color:var(--pink)}
+.btn.sm{min-height:36px;padding:4px 12px;font-size:14px}
+input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;border:1px solid #3b3678;background:#0f0d30;color:var(--ink);font-size:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.stat{display:flex;gap:18px;flex-wrap:wrap}.stat b{font-size:28px;color:var(--gold2);display:block}
+.stat span{color:var(--mut);font-size:14px}
+.g{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:10px 0;border-top:1px solid #2d2963}
+.g .m{color:var(--mut);font-size:14px}.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:999px;border:1px solid var(--gold);color:var(--gold2);margin-left:6px}
+.tag.off{border-color:var(--pink);color:var(--pink)}.tag.no{border-color:#555a8a;color:var(--mut)}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.f label{font-size:14px;color:var(--mut)}
+.hint{color:var(--mut);font-size:14px}.err{color:var(--pink)}
+</style>
+</head>
+<body>
+<main>
+  <h1>大獅之夜｜服務台管理後台</h1>
+  <p class="hint">解除綁定、隱藏惡搞或重複名片、現場新增賓客。</p>
+  <div class="card" id="login">
+    <p>請用管理員的 Google 帳號登入。</p>
+    <button class="btn" id="in">用 Google 登入</button>
+    <p class="err" id="lerr"></p>
+  </div>
+  <div id="panel" hidden>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><span class="hint" id="who"></span><button class="btn g sm" id="out">登出</button></div>
+      <div class="stat" style="margin-top:8px"><div><b id="nAll">0</b><span>位賓客</span></div><div><b id="nBound">0</b><span>已報到綁定</span></div><div><b id="nEdit">0</b><span>已修改名片</span></div><div><b id="nHide">0</b><span>已隱藏</span></div></div>
+    </div>
+    <div class="card">
+      <div class="row"><input id="q" placeholder="搜尋姓名、編號、手機、品牌、桌次" style="flex:1"><button class="btn g sm" id="reload">重新整理</button></div>
+      <div id="list"></div>
+    </div>
+    <div class="card">
+      <h2 style="margin:0 0 8px;font-size:20px">匯入名單驗證資料</h2>
+      <p class="hint">選擇賓客名單 CSV（與網站名單同一份），系統會寫入每位賓客報到用的手機與票券編號。只需做一次，重複匯入會覆蓋。</p>
+      <div class="row"><input type="file" id="csv" accept=".csv,text/csv" style="flex:1"><button class="btn sm" id="imp">匯入</button></div>
+      <p class="hint" id="imsg"></p>
+    </div>
+    <div class="card">
+      <h2 style="margin:0 0 8px;font-size:20px">現場新增賓客</h2>
+      <form id="add" class="f">
+        <div><label>姓名＊</label><input name="name" required maxlength="40"></div>
+        <div><label>手機</label><input name="ph" inputmode="tel"></div>
+        <div><label>票券編號</label><input name="tk"></div>
+        <div><label>Email</label><input name="em" type="email"></div>
+        <div><label>桌次</label><input name="t" inputmode="numeric"></div>
+        <div><label>主桌</label><select name="main"><option value="">否</option><option value="1">是</option></select></div>
+        <div><label>公司／品牌</label><input name="brand"></div>
+        <div><label>職稱</label><input name="title"></div>
+        <div class="row" style="grid-column:1/-1"><button class="btn">新增</button><span class="hint" id="amsg"></span></div>
+      </form>
+      <p class="hint">需要手機或票券編號其中一項，賓客才能自己報到。</p>
+    </div>
+  </div>
+</main>
+<script src="fb.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let base=[],cards=new Map(),claims=new Map();
+async function load(){
+  $('#list').innerHTML='<p class="hint">載入中…</p>';
+  try{
+    const r=await fetch('guests.json',{cache:'no-store'});base=r.ok?await r.json():[];
+    const [c,k]=await Promise.all([FB.cards(),FB.claims()]);
+    cards=new Map(c.map(x=>[x.id,x]));claims=new Map(k.map(x=>[x.id,x]));
+    for(const x of c)if(x.added&&!base.some(b=>b.id===x.id))base.push({id:x.id,name:x.name,t:x.t,main:x.main,added:true});
+    draw();
+  }catch(e){console.warn(e);$('#list').innerHTML='<p class="err">讀取失敗：'+esc(e.message)+'</p>'}
+}
+function draw(){
+  const q=$('#q').value.trim().toLowerCase();
+  $('#nAll').textContent=base.length;$('#nBound').textContent=claims.size;
+  $('#nEdit').textContent=[...cards.values()].filter(c=>c.uid).length;$('#nHide').textContent=[...cards.values()].filter(c=>c.removed).length;
+  const rows=base.map(b=>{const c=cards.get(b.id)||{};return{...b,...c,id:b.id}}).filter(g=>!q||[g.id,g.name,g.brand,g.ph,g.em,g.t].join(' ').toLowerCase().includes(q));
+  const show=rows.slice(0,100);
+  $('#list').innerHTML=`<p class="hint">符合 ${rows.length} 位${rows.length>100?'，先顯示前 100 位，請用搜尋縮小範圍':''}</p>`+show.map(g=>{
+    const k=claims.get(g.id),c=cards.get(g.id);
+    const at=k&&k.at&&k.at.toDate?k.at.toDate().toLocaleString('zh-TW',{hour12:false}):'';
+    return `<div class="g"><div><b>${esc(g.name)}</b>${k?`<span class="tag">已綁定 ${esc(at)}</span>`:'<span class="tag no">未報到</span>'}${c&&c.removed?'<span class="tag off">已隱藏</span>':''}
+      <div class="m">${esc(g.id)}・${g.t?(g.main?'主桌 ':'第 ')+esc(g.t)+(g.main?'':' 桌'):'桌次未定'}${g.brand?'・'+esc(g.brand):''}${g.ph?'・'+esc(g.ph):''}</div></div>
+      <div class="row">${k?`<button class="btn g sm" data-unbind="${esc(g.id)}">解除綁定</button>`:''}${c&&c.removed?`<button class="btn g sm" data-restore="${esc(g.id)}">還原</button>`:`<button class="btn d sm" data-hide="${esc(g.id)}">隱藏名片</button>`}</div></div>`}).join('');
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const id=b.dataset.unbind||b.dataset.hide||b.dataset.restore;if(!id)return;
+    if(b.dataset.unbind&&!b.dataset.sure){b.dataset.sure=1;b.textContent='確定解除？';setTimeout(()=>{delete b.dataset.sure;b.textContent='解除綁定'},4000);return}
+  b.disabled=true;
+  try{
+    if(b.dataset.unbind){await FB.unbind(id);claims.delete(id)}
+    if(b.dataset.hide){await FB.hideCard(id);cards.set(id,{...(cards.get(id)||{}),removed:true})}
+    if(b.dataset.restore){await FB.restoreCard(id);cards.set(id,{...cards.get(id),removed:false})}
+    draw();
+  }catch(err){alertMsg('操作失敗：'+err.message);b.disabled=false}
+});
+function alertMsg(m){$('#list').insertAdjacentHTML('afterbegin',`<p class="err">${esc(m)}</p>`)}
+$('#q').addEventListener('input',draw);
+$('#reload').addEventListener('click',load);
+$('#add').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),g=Object.fromEntries(f);
+  if(!g.ph&&!g.tk){$('#amsg').textContent='請至少填手機或票券編號';return}
+  g.id='W'+Date.now().toString(36).toUpperCase();g.main=!!g.main;g.pub=true;g.offer=[];g.seek=[];g.ind='企業服務';
+  $('#amsg').textContent='新增中…';
+  try{await FB.addGuest(g);$('#amsg').textContent=`已新增 ${g.name}（${g.id}），請賓客用手機或票券編號報到`;e.target.reset();load()}
+  catch(err){$('#amsg').textContent='新增失敗：'+err.message}});
+async function start(){
+  const u=FB.adminUser();if(!u)return;
+  if(!await FB.isAdmin()){$('#lerr').textContent=`${u.email} 不是管理員帳號，請換一個帳號`;await FB.adminSignOut();return}
+  $('#login').hidden=true;$('#panel').hidden=false;$('#who').textContent='登入身分：'+u.email;load();
+}
+$('#in').addEventListener('click',async()=>{$('#lerr').textContent='';try{await FB.adminSignIn();start()}catch(e){$('#lerr').textContent='登入失敗：'+e.message}});
+function parseCSV(t){t=t.replace(/^\uFEFF/,'');const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
+  if(f||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()))}
+$('#imp').addEventListener('click',async()=>{const f=$('#csv').files[0];if(!f){$('#imsg').textContent='請先選擇 CSV 檔';return}
+  try{const rows=parseCSV(await f.text()),h=rows.shift().map(x=>x.trim());const ci=n=>h.indexOf(n);
+    if(ci('姓名')<0){$('#imsg').textContent='找不到「姓名」欄，請用名單範本的欄位';return}
+    const list=rows.map((r,i)=>({id:(r[ci('編號')]||'').trim()||'G'+String(i+1).padStart(4,'0'),name:(r[ci('姓名')]||'').trim(),ph:ci('手機')>=0?r[ci('手機')]:'',tk:ci('票券編號')>=0?r[ci('票券編號')]:''})).filter(x=>x.name)
+      .map(x=>{let p=String(x.ph||'').replace(/\D/g,'');if(p.startsWith('886'))p='0'+p.slice(3);return{...x,ph:p}});
+    $('#imp').disabled=true;await FB.importSecrets(list,(n,t)=>{$('#imsg').textContent=`匯入中 ${n} / ${t}…`});
+    $('#imsg').textContent=`完成：${list.length} 位賓客的報到驗證資料已匯入`}
+  catch(e){$('#imsg').textContent='匯入失敗：'+e.message}finally{$('#imp').disabled=false}});
+FB.whenAuth().then(u=>{if(u&&!u.isAnonymous)start()});
+$('#out').addEventListener('click',async()=>{await FB.adminSignOut();location.reload()});
+}
+</script>
+</body>
+</html>

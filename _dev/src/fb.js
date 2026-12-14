@@ -1,0 +1,142 @@
+// 大獅之夜：Firebase 資料層（打包成 public/fb.js，掛在 window.FB）
+import { initializeApp } from 'firebase/app';
+import { getAuth, connectAuthEmulator, signInAnonymously, signInWithCredential, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, serverTimestamp, writeBatch, Timestamp } from 'firebase/firestore';
+import config from './config.js';
+
+const app = initializeApp(config);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const EMU = config.projectId.startsWith('demo-');
+if (config.projectId.startsWith('demo-') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  connectFirestoreEmulator(db, '127.0.0.1', 8080);
+}
+
+const SHARDS = ['s0', 's1'];
+const shardOf = gid => SHARDS[[...String(gid)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % SHARDS.length];
+const putCard = (gid, data) => setDoc(doc(db, 'dir', shardOf(gid)), { [gid]: data, last: gid, at: serverTimestamp() }, { merge: true });
+const nq = v => String(v || '').replace(/[\s\-－]/g, '').toUpperCase();
+async function sha(s) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+// 匯入工具也用同一個公式產生查詢鍵
+const lookupKey = (kind, v) => sha(kind + ':' + nq(v));
+
+let readyP = null;
+function ready() {
+  if (!readyP) readyP = new Promise((res, rej) => {
+    const off = onAuthStateChanged(auth, u => {
+      if (u) { off(); res(u); }
+      else signInAnonymously(auth).catch(e => { off(); readyP = null; rej(e); });
+    });
+  });
+  return readyP;
+}
+
+const CARD_KEYS = ['name', 'brand', 'title', 'ind', 'bio', 'link', 'ph', 'em', 'pub', 'offer', 'seek'];
+
+const FB = {
+  nq,
+  uid: () => auth.currentUser && auth.currentUser.uid,
+  ready,
+  // 全場名片的修改（只有被改過或被管理員處理過的才會在這裡）
+  // 全場名片修改集中在 dir/s0、dir/s1 兩份文件，每次同步只讀 2 筆（免費額度夠用）
+  async cards() {
+    await ready();
+    const out = [];
+    for (const sh of SHARDS) {
+      const s = await getDoc(doc(db, 'dir', sh));
+      if (!s.exists()) continue;
+      const d = s.data();
+      for (const [k, v] of Object.entries(d)) if (v && typeof v === 'object' && !(v instanceof Timestamp)) out.push({ id: k, ...v });
+    }
+    return out;
+  },
+  // 用完整手機或票券編號找賓客編號
+  async lookup(kind, v) {
+    await ready();
+    const s = await getDoc(doc(db, 'lookup', await lookupKey(kind, v)));
+    return s.exists() ? s.data().gid : null;
+  },
+  // 綁定：mine=已是這支手機；other=已被其他手機綁定；bad=驗證碼不符；ok=剛綁定
+  async claim(gid, code) {
+    const u = await ready();
+    const ref = doc(db, 'claims', gid);
+    try {
+      const s = await getDoc(ref);
+      if (s.exists()) return s.data().uid === u.uid ? 'mine' : 'other';
+    } catch (e) { if (e.code === 'permission-denied') return 'other'; throw e; }
+    if (!code) return 'bad';
+    try { await setDoc(ref, { uid: u.uid, code: nq(code), at: serverTimestamp() }); return 'ok'; }
+    catch (e) {
+      if (e.code === 'permission-denied') {
+        try { const s = await getDoc(ref); if (s.exists()) return s.data().uid === u.uid ? 'mine' : 'other'; }
+        catch (e2) { if (e2.code === 'permission-denied') return 'other'; }
+        return 'bad';
+      }
+      throw e;
+    }
+  },
+  async isMine(gid) {
+    const u = await ready();
+    try { const s = await getDoc(doc(db, 'claims', gid)); return s.exists() && s.data().uid === u.uid; }
+    catch (e) { return false; }
+  },
+  async saveCard(gid, card) {
+    const u = await ready();
+    const d = {}; for (const k of CARD_KEYS) if (card[k] !== undefined) d[k] = card[k];
+    d.uid = u.uid;
+    await putCard(gid, d);
+  },
+
+  // ===== 管理後台 =====
+  async adminSignIn(testEmail) {
+    if (EMU && testEmail) await signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub: testEmail, email: testEmail, email_verified: true })));
+    else await signInWithPopup(auth, new GoogleAuthProvider());
+    return auth.currentUser;
+  },
+  async adminSignOut() { await signOut(auth); readyP = null; },
+  adminUser: () => auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser : null,
+  async isAdmin() {
+    const u = auth.currentUser; if (!u || u.isAnonymous) return false;
+    try { await getDocs(collection(db, 'claims')); return true; } catch (e) { return false; }
+  },
+  async claims() {
+    const s = await getDocs(collection(db, 'claims'));
+    return s.docs.map(d => ({ id: d.id, ...d.data() }));
+  },
+  unbind: gid => deleteDoc(doc(db, 'claims', gid)),
+  hideCard: gid => putCard(gid, { removed: true }),
+  whenAuth: () => new Promise(r => { const off = onAuthStateChanged(auth, u => { off(); r(u); }); }),
+  restoreCard: gid => putCard(gid, { removed: false }),
+  // 匯入名單的驗證資料（手機、票券），每批 150 位
+  async importSecrets(rows, onProgress) {
+    for (let i = 0; i < rows.length; i += 150) {
+      const b = writeBatch(db);
+      for (const r of rows.slice(i, i + 150)) {
+        const ph = String(r.ph || '').replace(/\D/g, ''), tk = nq(r.tk);
+        b.set(doc(db, 'secrets', r.id), { ph, ph4: ph.slice(-4), tk });
+        if (ph) b.set(doc(db, 'lookup', await lookupKey('p', ph)), { gid: r.id });
+        if (tk) b.set(doc(db, 'lookup', await lookupKey('t', tk)), { gid: r.id });
+      }
+      await b.commit();
+      if (onProgress) onProgress(Math.min(i + 150, rows.length), rows.length);
+    }
+  },
+  // 現場新增賓客（臨時報名）
+  async addGuest(g) {
+    const b = writeBatch(db);
+    const ph = String(g.ph || '').replace(/\D/g, ''), tk = nq(g.tk);
+    const card = {}; for (const k of CARD_KEYS) if (g[k] !== undefined) card[k] = g[k];
+    Object.assign(card, { t: +g.t || 0, main: !!g.main, added: true });
+    b.set(doc(db, 'dir', shardOf(g.id)), { [g.id]: card, last: g.id, at: serverTimestamp() }, { merge: true });
+    b.set(doc(db, 'secrets', g.id), { ph, ph4: ph.slice(-4), tk });
+    if (ph) b.set(doc(db, 'lookup', await lookupKey('p', ph)), { gid: g.id });
+    if (tk) b.set(doc(db, 'lookup', await lookupKey('t', tk)), { gid: g.id });
+    await b.commit();
+  },
+};
+if (EMU) FB._t = { db, doc, setDoc, serverTimestamp, shardOf };
+window.FB = FB;
