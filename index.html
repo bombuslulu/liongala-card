@@ -191,13 +191,13 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
         <button class="btn" type="submit">查詢報到</button>
       </div>
       <div id="vf" hidden style="margin-top:12px">
-        <p class="lbl" id="vfl">為保護你的名片，請輸入報名手機的末四碼或票號</p>
+        <p class="lbl" id="vfl">為保護你的資料，請輸入報名手機的末四碼或票號</p>
         <div class="row"><input class="in" id="vq" placeholder="手機末四碼或票號" inputmode="numeric" aria-labelledby="vfl" autocomplete="off"><button class="btn" type="button" id="vbtn">確認身分</button></div>
       </div>
       <div id="pick"></div>
       <p class="err" id="err" role="alert"></p>
       <p class="hint" id="nf" style="color:var(--gold2)">找不到嗎？請洽詢現場報到處</p>
-      <p class="hint">報到完成後，這支手機就會綁定你的名片，之後只有這支手機能修改。報到與填寫商務名片是分開的，先報到就能看桌次、直接入場。</p>
+      <p class="hint">報到完成後，這支手機就會綁定你的資料，之後只有這支手機能修改。報到與填寫個人介紹是分開的，先報到就能看桌次、直接入場。</p>
       <div class="row" style="margin-top:12px"><button type="button" class="btn ghost sm" id="demo">以示範賓客體驗</button></div>
     </form>
     <div class="card">
@@ -210,7 +210,7 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
     <button type="button" class="vip" data-egg><span class="ic">✦</span><span><span class="a">賓客限定・專屬體驗</span><br><span class="b">SENZFOR 大獅之夜專屬體驗版</span><br><span class="c">會議 → 知識 → Agent，一條企業成長路徑</span></span><span class="go">→</span></button>
     <div class="card">
       <h2>今晚，從認識同桌開始</h2>
-      <p style="margin:0;color:#d8dbf5">大獅之夜聚集人脈，SENZFOR 連結人脈。報到完成後，你會拿到專屬桌次、一張數位商務名片，並看見同桌與全場「能提供什麼、正在找什麼」。</p>
+      <p style="margin:0;color:#d8dbf5">大獅之夜聚集人脈，SENZFOR 連結人脈。報到完成後，你會拿到專屬桌次、一張專屬的個人介紹，並看見同桌與全場「能提供什麼、正在找什麼」。</p>
       <div class="stat"><div><b>60</b><span>桌（含雙主桌）</span></div><div><b id="nSeat">579</b><span>位賓客</span></div><div><b>∞</b><span>跨界可能</span></div></div>
     </div>
     <p class="pw">Powered by SENZFOR <button class="egg" data-egg aria-label="✦">✦</button></p>
@@ -234,6 +234,8 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
         <h2 style="margin:10px 0 0" id="hello"></h2>
         <div class="tno"><span>您的專屬桌次</span><b id="tno"></b><span id="tno2"></span></div>
         <button type="button" class="star" data-findme style="margin-top:8px">在配置圖上找我的桌 ↓</button>
+        <button type="button" class="btn" data-go="card" style="display:block;width:100%;margin-top:14px">✎ 填寫／修改我的介紹</button>
+        <p class="hint" style="margin:6px 0 0">公司、職稱、能提供的資源、正在找的合作，讓大家更快認識你</p>
       </div>
       <button type="button" class="vip" data-egg><span class="ic">✦</span><span><span class="a">賓客限定・專屬體驗</span><br><span class="b">SENZFOR 大獅之夜專屬體驗版</span><br><span class="c">會議 → 知識 → Agent，一條企業成長路徑</span></span><span class="go">→</span></button>
       <div class="card">
@@ -283,9 +285,10 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
 
     <div id="v-card" hidden>
       <form class="card" id="cardForm">
-        <h2>我的商務名片</h2>
+        <h2>我的介紹</h2>
+        <p class="hint" style="margin:-4px 0 10px">沒有名片也沒關係，直接填寫就好。填好「我能提供」和「我正在尋找」，智能媒合就會幫你推薦合作對象。</p>
         <div class="scan" id="scanBox"><div class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3"/><rect x="7" y="8" width="10" height="8" rx="1"/></svg></div>
-          <div><b>掃描紙本名片，自動帶入</b><p>拍照或上傳名片，系統會讀出名片文字，自動填好姓名、品牌、職稱、手機、Email 與網址。</p>
+          <div><b>有紙本名片？掃描自動帶入</b><p>拍照或上傳名片，系統會讀出名片文字，自動填好姓名、品牌、職稱、手機、Email 與網址。</p>
           <div style="display:flex;flex-wrap:wrap;gap:8px"><label class="btn sm" style="display:inline-flex;align-items:center" for="scanIn">📷 拍照名片</label><label class="btn sm ghost" style="display:inline-flex;align-items:center" for="scanUp">🖼 上傳名片照片</label></div><input type="file" id="scanIn" accept="image/*" capture="environment" hidden><input type="file" id="scanUp" accept="image/*" hidden>
           <p class="hint" id="scanMsg" role="status" style="margin:8px 0 0"></p></div></div>
         <p class="lbl">姓名</p><input class="in" id="f-name">
@@ -300,7 +303,7 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
         <p class="lbl" style="margin-top:10px">我正在尋找</p><div class="chips" id="f-seek"></div>
         <p class="lbl" style="margin-top:10px">官網／IG／LinkedIn（選填，雙方同意後才交換）</p><input class="in" id="f-link">
         <label class="row" style="margin-top:12px;font-size:15px"><input type="checkbox" id="f-pub" style="width:22px;height:22px"> 同意公開於同桌與全場名錄</label>
-        <div class="row" style="margin-top:14px"><button class="btn" type="submit">儲存名片</button><span class="hint" id="saved" style="margin:0"></span></div>
+        <div class="row" style="margin-top:14px"><button class="btn" type="submit">儲存我的介紹</button><span class="hint" id="saved" style="margin:0"></span></div>
       </form>
       <div class="card"><h2>已收藏的人脈</h2><div id="saves"></div></div>
     </div>
@@ -313,7 +316,7 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
     <button data-go="mates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="5"/><circle cx="12" cy="3" r="1.5"/><circle cx="21" cy="12" r="1.5"/><circle cx="3" cy="12" r="1.5"/><circle cx="12" cy="21" r="1.5"/></svg><b>同桌人脈</b><small>認識同桌</small></button>
     <button data-go="explore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></svg><b>全場探索</b><small>跨桌搜尋</small></button>
     <button data-go="match"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/></svg><b>智能媒合</b><small>推薦合作對象</small></button>
-    <button data-go="card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M14 10h4M14 14h4M6 16h6"/></svg><b>我的名片</b><small>資源・需求</small></button>
+    <button data-go="card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M14 10h4M14 14h4M6 16h6"/></svg><b>我的介紹</b><small>資源・需求</small></button>
   </div></nav>
 </section>
 
@@ -429,7 +432,7 @@ function enter(g){
 }
 const nq=v=>String(v||'').replace(/[\s\-－]/g,'').toUpperCase();
 let pend=[];
-const OTHER_MSG='這張名片已在另一支手機完成報到。若那不是你，請到現場報到處，由工作人員協助轉移。';
+const OTHER_MSG='這個名字已在另一支手機完成報到。若那不是你，請到現場報到處，由工作人員協助轉移。';
 function askVerify(list){pend=list;$('#vf').hidden=false;$('#vq').value='';$('#err').textContent='';setTimeout(()=>$('#vq').focus(),50)}
 function showPick(list,code){
   const grp=[],seen=new Map();for(const g of list){const k=g.name+'|'+g.t+'|'+(g.main?1:0);if(seen.has(k))seen.get(k).n++;else{const o={g,n:1};seen.set(k,o);grp.push(o)}}
@@ -528,8 +531,8 @@ function render(){
   const m=mapHTML((n,mn)=>!!me.main===mn&&me.t===n,(n,mn)=>sel&&sel.n===n&&sel.mn===mn,'data-tb');
   $('#map').innerHTML=m;renderTable();
   const mates=others().filter(g=>g.t===me.t&&!!g.main===!!me.main);
-  $('#homeMates').innerHTML=mates.slice(0,2).map(g=>person(g,{short:1})).join('')||'<p class="hint">同桌賓客尚未公開名片。</p>';
-  $('#mates').innerHTML=mates.map(g=>person(g)).join('')||'<p class="hint">同桌賓客尚未公開名片。</p>';
+  $('#homeMates').innerHTML=mates.slice(0,2).map(g=>person(g,{short:1})).join('')||'<p class="hint">同桌賓客尚未填寫介紹。</p>';
+  $('#mates').innerHTML=mates.map(g=>person(g)).join('')||'<p class="hint">同桌賓客尚未填寫介紹。</p>';
   const recs=others().map(g=>{const a=g.offer.filter(hit(me.seek)),b=me.offer.filter(hit(g.seek));return{g,s:a.length*2+b.length,a,b}}).filter(r=>r.s>0).sort((x,y)=>y.s-x.s).slice(0,4);
   $('#recs').innerHTML=recs.map(r=>person(r.g,{short:1,fit:[r.a.length?`對方能提供你在找的「${r.a.join('、')}」`:'',r.b.length?`你能提供對方需要的「${r.b.join('、')}」`:''].filter(Boolean).map(esc).join('；')})).join('')||'<p class="hint">完善「我正在尋找」標籤，就能獲得推薦。</p>';
   renderAll();renderCard();renderSaves();drawWeb();
@@ -539,7 +542,7 @@ function renderTable(){
   const lb=sel.mn?`主桌 ${sel.n}`:`第 ${sel.n} 桌`,mine=!!me.main===sel.mn&&me.t===sel.n;
   const l=others().filter(g=>g.t===sel.n&&!!g.main===sel.mn);
   el.innerHTML=`<div class="tbox"><h3><span>${lb}${mine?'（我的桌）':''}</span><button type="button" class="star" data-tb="${sel.n}" data-mn="${sel.mn?1:0}">收起</button></h3>
-  <p class="hint" style="margin:2px 0 0">共 ${l.reduce((n,g)=>n+(g.n||1),0)} 位</p>${l.map(g=>person(g,{short:1})).join('')||'<p class="hint">這桌賓客尚未公開商務名片，入座後可以直接打個招呼。</p>'}</div>`;
+  <p class="hint" style="margin:2px 0 0">共 ${l.reduce((n,g)=>n+(g.n||1),0)} 位</p>${l.map(g=>person(g,{short:1})).join('')||'<p class="hint">這桌賓客尚未填寫介紹，入座後可以直接打個招呼。</p>'}</div>`;
 }
 function renderAll(){
   const s=$('#s').value.trim().toLowerCase();
@@ -566,10 +569,10 @@ $('#cardForm').addEventListener('submit',e=>{e.preventDefault();
   const pick=el=>$$(el+' [aria-pressed=true]').map(b=>b.dataset.tag);
   Object.assign(me,{name:$('#f-name').value.trim()||me.name,brand:$('#f-brand').value.trim(),title:$('#f-title').value.trim(),ind:$('#f-ind').value===OTHER?($('#f-ind2').value.trim()||'其他'):$('#f-ind').value,bio:$('#f-bio').value.trim(),link:$('#f-link').value.trim(),ph:$('#f-ph').value.trim(),em:$('#f-em').value.trim(),pub:$('#f-pub').checked,offer:pick('#f-offer'),seek:pick('#f-seek')});
   const {name,brand,title,ind,bio,link,ph,em,pub,offer,seek}=me,card={name,brand,title,ind,bio,link,ph,em,pub,offer,seek};
-  if(DEMO){ls.set('me_'+me.id,card);render();$('#saved').textContent='已儲存，媒合推薦已更新';toast('名片已儲存');return}
+  if(DEMO){ls.set('me_'+me.id,card);render();$('#saved').textContent='已儲存，媒合推薦已更新';toast('已儲存');return}
   const btn=e.submitter||$('#cardForm button[type=submit]');btn.disabled=true;$('#saved').textContent='儲存中…';
-  FB.saveCard(me.id,card).then(()=>{const g=G.find(x=>x.id===me.id);if(g)Object.assign(g,card);render();$('#saved').textContent='已儲存，全場都看得到更新';toast('名片已儲存')},
-    err=>{console.warn(err);$('#saved').textContent=err&&err.code==='permission-denied'?'這張名片已綁定其他手機，無法修改，請洽服務台':'儲存失敗，請檢查網路後再按一次'}).finally(()=>{btn.disabled=false})});
+  FB.saveCard(me.id,card).then(()=>{const g=G.find(x=>x.id===me.id);if(g)Object.assign(g,card);render();$('#saved').textContent='已儲存，全場都看得到更新';toast('已儲存')},
+    err=>{console.warn(err);$('#saved').textContent=err&&err.code==='permission-denied'?'這份資料已綁定其他手機，無法修改，請洽服務台':'儲存失敗，請檢查網路後再按一次'}).finally(()=>{btn.disabled=false})});
 $('#s').addEventListener('input',renderAll);
 $('#f-ind').addEventListener('change',e=>{const o=e.target.value===OTHER;$('#f-ind2').hidden=!o;if(o)$('#f-ind2').focus()});
 document.addEventListener('click',e=>{
@@ -578,7 +581,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.addtag)addTag(b.dataset.addtag);
   if(b.dataset.pick){const g=G.find(x=>x.id===b.dataset.pick);if(g)choose(g)}
   if(b.dataset.ind){filt=b.dataset.ind==='全部'?'':b.dataset.ind;renderAll()}
-  if(b.dataset.save){const id=b.dataset.save;saves.has(id)?saves.delete(id):(saves.add(id),toast('已收藏，可於「我的名片」回顧'));ls.set('saves',[...saves]);render()}
+  if(b.dataset.save){const id=b.dataset.save;saves.has(id)?saves.delete(id):(saves.add(id),toast('已收藏，可於「我的介紹」回顧'));ls.set('saves',[...saves]);render()}
   if(b.dataset.gtb){const n=+b.dataset.gtb,mn=b.dataset.mn==='1';gsel=(gsel&&gsel.n===n&&gsel.mn===mn)?null:{n,mn};renderGate();if(gsel)$('#gtbl').scrollIntoView({behavior:'smooth',block:'nearest'});return}
   if(b.dataset.seatimg!==undefined){const bx=$('#imgbox'),im=bx.querySelector('img');if(!im.src)im.src=im.dataset.src;bx.hidden=false;bx.scrollTop=0;return}
   if(b.dataset.imgclose!==undefined){$('#imgbox').hidden=true;return}
@@ -709,7 +712,7 @@ bio=依名片內容寫一句 30 字內的繁體中文介紹
     const r=await sampler(prompt,{images:[blob],modelTier:'quick',onText:({text})=>parse(text,false)});
     parse(r.text||'',true);
     const n=Object.keys(got).length;
-    done(n?`已帶入 ${n} 個欄位，確認無誤後按「儲存名片」。`:'沒有讀到名片文字，請換一張清晰、光線充足的照片再試。');
+    done(n?`已帶入 ${n} 個欄位，確認無誤後按「儲存我的介紹」。`:'沒有讀到名片文字，請換一張清晰、光線充足的照片再試。');
   }catch(err){done(err&&err.code==='not_granted'?'需要同意使用 Claude 才能辨識名片，也可以手動填寫。':err&&err.code==='rate_limited'?'辨識太頻繁，請稍候再試。':'辨識失敗，請換一張清晰、光線充足的照片再試。')}
 }
 
