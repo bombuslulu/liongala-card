@@ -66,20 +66,15 @@ const FB = {
   async claim(gid, code) {
     const u = await ready();
     const ref = doc(db, 'claims', gid);
-    try {
-      const s = await getDoc(ref);
-      if (s.exists()) return s.data().uid === u.uid ? 'mine' : 'other';
-    } catch (e) { if (e.code === 'permission-denied') return 'other'; throw e; }
-    if (!code) return 'bad';
+    const look = async () => {
+      try { const s = await getDoc(ref); if (s.exists()) return s.data().uid === u.uid ? 'mine' : 'other'; return null; }
+      catch (e) { if (e.code === 'permission-denied') return 'other'; throw e; }
+    };
+    if (!code) return (await look()) || 'bad';
+    // 先直接寫入（一次連線就完成）；被拒才查原因，省掉一次來回
     try { await setDoc(ref, { uid: u.uid, code: nq(code), at: serverTimestamp() }); return 'ok'; }
-    catch (e) {
-      if (e.code === 'permission-denied') {
-        try { const s = await getDoc(ref); if (s.exists()) return s.data().uid === u.uid ? 'mine' : 'other'; }
-        catch (e2) { if (e2.code === 'permission-denied') return 'other'; }
-        return 'bad';
-      }
-      throw e;
-    }
+    catch (e) { if (e.code !== 'permission-denied') throw e; }
+    return (await look()) || 'bad';
   },
   async isMine(gid) {
     const u = await ready();

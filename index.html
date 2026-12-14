@@ -409,16 +409,17 @@ const tlabel=g=>!g.t?'桌次待公布':g.main?`主桌 ${g.t}`:`第 ${g.t} 桌`;
 // 同名同桌（例如團隊 10 位）：每位各一筆，報到時自動分配下一個還沒報到的座位
 const sibs=g=>{const l=G.filter(x=>x.name===g.name&&x.t===g.t&&!!x.main===!!g.main);return l.length?l:[g]};
 const ALL_TAKEN=n=>n>1?`這個名稱的 ${n} 個座位都已經報到了。若還沒報到的是你，請到現場報到處協助。`:OTHER_MSG;
-async function claimAny(list,code){let other=0;
-  for(const c of list)if(await FB.isMine(c.id))return{r:'mine',g:c};
-  let bad=0;for(const c of list){const r=await FB.claim(c.id,code);if(r==='ok'||r==='mine')return{r,g:c};if(r==='other')other++;else bad++}
+async function claimAny(list,code){let other=0,bad=0;
+  const own=ls.get('own',null),o=list.find(c=>c.id===own);if(o&&await FB.isMine(o.id))return{r:'mine',g:o};
+  const k=Math.floor(Math.random()*list.length),order=list.map((_,i)=>list[(i+k)%list.length]);
+  for(const c of order){const r=await FB.claim(c.id,code);if(r==='ok'||r==='mine')return{r,g:c};if(r==='other')other++;else bad++}
   return{r:bad?'bad':'other',n:other}}
 async function checkin(g,code){
   if(DEMO)return enter(g);
-  $('#err').textContent='確認中…';const list=sibs(g);
+  $('#err').textContent='確認中，請稍候幾秒…';const list=sibs(g);
   let x;try{x=await claimAny(list,code)}catch(e){console.warn(e);$('#err').textContent='網路不穩，請再試一次';return}
   if(x.r==='other'){$('#err').textContent=ALL_TAKEN(list.length);return}
-  if(x.r==='bad'){if(pend.length||code){$('#err').textContent='資料不符，請再確認一次，或洽現場報到處'}else askVerify(list);return}
+  if(x.r==='bad'){if(code==='open'){$('#err').textContent='這位賓客的報到資料尚未開放，請洽現場報到處協助。'}else if(pend.length||code){$('#err').textContent='資料不符，請再確認一次，或洽現場報到處'}else askVerify(list);return}
   $('#err').textContent='';$('#vf').hidden=true;pend=[];enter(x.g);
 }
 function enter(g){
@@ -446,7 +447,7 @@ async function choose(g){
   const list=sibs(g);
   if(list.some(x=>!x.v)){checkin(g,'open');return}
   $('#err').textContent='確認中…';
-  for(const c of list)if(await FB.isMine(c.id).catch(()=>false)){$('#err').textContent='';enter(c);return}
+  {const own=ls.get('own',null),o=list.find(c=>c.id===own);if(o&&await FB.isMine(o.id).catch(()=>false)){$('#err').textContent='';enter(o);return}}
   $('#err').textContent='';askVerify(list);
 }
 $('#ckForm').addEventListener('submit',async e=>{e.preventDefault();const raw=$('#q').value.trim(),q=nq(raw);$('#vf').hidden=true;$('#pick').innerHTML='';pend=[];
