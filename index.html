@@ -383,13 +383,20 @@ const SEATMAP=[['主1',902,450],['主2',1068,450],[1,660,470],[2,767,470],[3,124
 const tlabel=g=>!g.t?'桌次待公布':g.main?`主桌 ${g.t}`:`第 ${g.t} 桌`;
 
 // 正式模式：向雲端綁定，成功才進入
+// 同名同桌（例如團隊 10 位）：每位各一筆，報到時自動分配下一個還沒報到的座位
+const sibs=g=>{const l=G.filter(x=>x.name===g.name&&x.t===g.t&&!!x.main===!!g.main);return l.length?l:[g]};
+const ALL_TAKEN=n=>n>1?`這個名稱的 ${n} 個座位都已經報到了。若還沒報到的是你，請到現場報到處協助。`:OTHER_MSG;
+async function claimAny(list,code){let other=0;
+  for(const c of list)if(await FB.isMine(c.id))return{r:'mine',g:c};
+  let bad=0;for(const c of list){const r=await FB.claim(c.id,code);if(r==='ok'||r==='mine')return{r,g:c};if(r==='other')other++;else bad++}
+  return{r:bad?'bad':'other',n:other}}
 async function checkin(g,code){
   if(DEMO)return enter(g);
-  $('#err').textContent='確認中…';
-  let r;try{r=await FB.claim(g.id,code)}catch(e){console.warn(e);$('#err').textContent='網路不穩，請再試一次';return}
-  if(r==='other'){$('#err').textContent='這張名片已在另一支手機完成報到。若那不是你，請到現場服務台，由工作人員協助轉移。';return}
-  if(r==='bad'){if(pend.length||code){$('#err').textContent='資料不符，請再確認一次，或洽現場服務台協助'}else askVerify([g]);return}
-  $('#err').textContent='';$('#vf').hidden=true;pend=[];enter(g);
+  $('#err').textContent='確認中…';const list=sibs(g);
+  let x;try{x=await claimAny(list,code)}catch(e){console.warn(e);$('#err').textContent='網路不穩，請再試一次';return}
+  if(x.r==='other'){$('#err').textContent=ALL_TAKEN(list.length);return}
+  if(x.r==='bad'){if(pend.length||code){$('#err').textContent='資料不符，請再確認一次，或洽現場報到處'}else askVerify(list);return}
+  $('#err').textContent='';$('#vf').hidden=true;pend=[];enter(x.g);
 }
 function enter(g){
   const log=ls.get('ck',{});let msg='';
@@ -405,19 +412,19 @@ let pend=[];
 const OTHER_MSG='這張名片已在另一支手機完成報到。若那不是你，請到現場報到處，由工作人員協助轉移。';
 function askVerify(list){pend=list;$('#vf').hidden=false;$('#vq').value='';$('#err').textContent='';setTimeout(()=>$('#vq').focus(),50)}
 function showPick(list,code){
-  $('#pick').innerHTML=`<p class="lbl" style="margin-top:12px">找到 ${list.length} 位，請點選你的名字</p>`+list.slice(0,30).map(g=>`<button type="button" class="pk" data-pick="${esc(g.id)}"><b>${esc(g.name)}</b><span>${tlabel(g)}</span></button>`).join('')+(list.length>30?'<p class="hint">結果太多，請多打幾個字</p>':'');
+  const grp=[],seen=new Map();for(const g of list){const k=g.name+'|'+g.t+'|'+(g.main?1:0);if(seen.has(k))seen.get(k).n++;else{const o={g,n:1};seen.set(k,o);grp.push(o)}}
+  $('#pick').innerHTML=`<p class="lbl" style="margin-top:12px">找到 ${list.length} 位，請點選你的名字</p>`+grp.slice(0,30).map(({g,n})=>`<button type="button" class="pk" data-pick="${esc(g.id)}"><b>${esc(g.name)}</b><span>${tlabel(g)}${n>1?`・共 ${n} 位`:''}</span></button>`).join('')+(grp.length>30?'<p class="hint">結果太多，請多打幾個字</p>':'')+(grp.some(o=>o.n>1)?'<p class="hint">同一個名稱有多個座位時，點一次就會幫你分配一個還沒報到的座位。</p>':'');
   pend=[];showPick.code=code||'';
 }
 async function choose(g){
   $('#pick').innerHTML='';
   if(DEMO){enter(g);return}
   if(showPick.code){checkin(g,showPick.code);return}
-  if(!g.v){checkin(g,'open');return}
+  const list=sibs(g);
+  if(list.some(x=>!x.v)){checkin(g,'open');return}
   $('#err').textContent='確認中…';
-  const r=await FB.claim(g.id,'').catch(()=>'bad');
-  if(r==='mine'){$('#err').textContent='';enter(g);return}
-  if(r==='other'){$('#err').textContent=OTHER_MSG;return}
-  $('#err').textContent='';askVerify([g]);
+  for(const c of list)if(await FB.isMine(c.id).catch(()=>false)){$('#err').textContent='';enter(c);return}
+  $('#err').textContent='';askVerify(list);
 }
 $('#ckForm').addEventListener('submit',async e=>{e.preventDefault();const raw=$('#q').value.trim(),q=nq(raw);$('#vf').hidden=true;$('#pick').innerHTML='';pend=[];
   if(!q){$('#err').textContent='請輸入姓名關鍵字、手機或票號';return}
@@ -436,11 +443,11 @@ $('#ckForm').addEventListener('submit',async e=>{e.preventDefault();const raw=$(
   if(!hits.length){$('#err').textContent='查無符合的賓客'+(DEMO?'（示範可輸入：陳）':'');return}
   $('#err').textContent='';showPick(hits);
 });
-function verify(){const v=nq($('#vq').value),d=v.replace(/\D/g,'');
+function verify(){const v=nq($('#vq').value);
   if(!v){$('#err').textContent='請輸入手機末四碼或票號';return}
-  (async()=>{for(const g of pend){$('#err').textContent='確認中…';const r=await FB.claim(g.id,v).catch(()=>'bad');
-      if(r==='ok'||r==='mine'){$('#err').textContent='';$('#vf').hidden=true;pend=[];enter(g);return}
-      if(r==='other'){$('#err').textContent=OTHER_MSG;return}}
+  (async()=>{$('#err').textContent='確認中…';let x;try{x=await claimAny(pend,v)}catch(e){$('#err').textContent='網路不穩，請再試一次';return}
+    if(x.r==='ok'||x.r==='mine'){$('#err').textContent='';$('#vf').hidden=true;pend=[];enter(x.g);return}
+    if(x.r==='other'){$('#err').textContent=ALL_TAKEN(pend.length);return}
     $('#err').textContent='資料不符，請再確認一次，或洽現場報到處'})()}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest&&e.target.closest('.addtag')){e.preventDefault();const b=e.target.closest('.addtag').querySelector('[data-addtag]');addTag(b.dataset.addtag)}});
 $('#vbtn').addEventListener('click',verify);
