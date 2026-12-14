@@ -31,10 +31,13 @@ input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;bord
 <body>
 <main>
   <h1>大獅之夜｜服務台管理後台</h1>
-  <p class="hint">解除綁定、隱藏惡搞或重複名片、現場新增賓客。</p>
+  <p class="hint">修改賓客姓名、桌號與名片，解除綁定、隱藏名片、現場新增賓客、編輯首頁公告。</p>
   <div class="card" id="login">
-    <p>請用管理員的 Google 帳號登入。</p>
-    <button class="btn" id="in">用 Google 登入</button>
+    <form id="lform" class="f" style="max-width:420px">
+      <div><label for="lu">帳號</label><input id="lu" autocomplete="username" required></div>
+      <div><label for="lp">密碼</label><input id="lp" type="password" autocomplete="current-password" required></div>
+      <div class="row"><button class="btn" id="in">登入</button></div>
+    </form>
     <p class="err" id="lerr"></p>
   </div>
   <div id="panel" hidden>
@@ -47,8 +50,14 @@ input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;bord
       <div id="list"></div>
     </div>
     <div class="card">
+      <h2 style="margin:0 0 8px;font-size:20px">首頁公告</h2>
+      <p class="hint">顯示在報到頁與賓客首頁最上方，留空就不顯示。</p>
+      <textarea id="nt" rows="3" style="width:100%;padding:10px;border-radius:10px;border:1px solid #3b3678;background:#0f0d30;color:var(--ink);font:inherit"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn sm" id="ntsave">儲存公告</button><span class="hint" id="ntmsg"></span></div>
+    </div>
+    <div class="card">
       <h2 style="margin:0 0 8px;font-size:20px">匯入名單驗證資料</h2>
-      <p class="hint">選擇賓客名單 CSV（與網站名單同一份），系統會寫入每位賓客報到用的手機與票券編號。只需做一次，重複匯入會覆蓋。</p>
+      <p class="hint">選擇「驗證資料-後台匯入用.csv」，系統會寫入每位賓客報到用的手機與票號（不會公開）。只需做一次，重複匯入會覆蓋。</p>
       <div class="row"><input type="file" id="csv" accept=".csv,text/csv" style="flex:1"><button class="btn sm" id="imp">匯入</button></div>
       <p class="hint" id="imsg"></p>
     </div>
@@ -89,17 +98,22 @@ function draw(){
   const q=$('#q').value.trim().toLowerCase();
   $('#nAll').textContent=base.length;$('#nBound').textContent=claims.size;
   $('#nEdit').textContent=[...cards.values()].filter(c=>c.uid).length;$('#nHide').textContent=[...cards.values()].filter(c=>c.removed).length;
-  const rows=base.map(b=>{const c=cards.get(b.id)||{};return{...b,...c,id:b.id}}).filter(g=>!q||[g.id,g.name,g.brand,g.ph,g.em,g.t].join(' ').toLowerCase().includes(q));
+  const rows=base.map(b=>{const c=cards.get(b.id)||{};return{...b,...c,id:b.id}}).filter(g=>!q||[g.id,g.name,g.brand,g.t,g.main?'主'+g.t:''].join(' ').toLowerCase().includes(q));
   const show=rows.slice(0,100);
   $('#list').innerHTML=`<p class="hint">符合 ${rows.length} 位${rows.length>100?'，先顯示前 100 位，請用搜尋縮小範圍':''}</p>`+show.map(g=>{
     const k=claims.get(g.id),c=cards.get(g.id);
     const at=k&&k.at&&k.at.toDate?k.at.toDate().toLocaleString('zh-TW',{hour12:false}):'';
     return `<div class="g"><div><b>${esc(g.name)}</b>${k?`<span class="tag">已綁定 ${esc(at)}</span>`:'<span class="tag no">未報到</span>'}${c&&c.removed?'<span class="tag off">已隱藏</span>':''}
-      <div class="m">${esc(g.id)}・${g.t?(g.main?'主桌 ':'第 ')+esc(g.t)+(g.main?'':' 桌'):'桌次未定'}${g.brand?'・'+esc(g.brand):''}${g.ph?'・'+esc(g.ph):''}</div></div>
-      <div class="row">${k?`<button class="btn g sm" data-unbind="${esc(g.id)}">解除綁定</button>`:''}${c&&c.removed?`<button class="btn g sm" data-restore="${esc(g.id)}">還原</button>`:`<button class="btn d sm" data-hide="${esc(g.id)}">隱藏名片</button>`}</div></div>`}).join('');
+      <div class="m">${esc(g.id)}・${g.t?(g.main?'主桌 ':'第 ')+esc(g.t)+(g.main?'':' 桌'):'桌次未定'}${g.brand?'・'+esc(g.brand):''}${g.n>1?'・'+g.n+' 位':''}</div></div>
+      <div class="row"><button class="btn g sm" data-edit="${esc(g.id)}">編輯</button>${k?`<button class="btn g sm" data-unbind="${esc(g.id)}">解除綁定</button>`:''}${c&&c.removed?`<button class="btn g sm" data-restore="${esc(g.id)}">還原</button>`:`<button class="btn d sm" data-hide="${esc(g.id)}">隱藏名片</button>`}</div></div>`}).join('');
 }
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.edit){openEdit(b.dataset.edit,b);return}
+  if(b.dataset.esave){const id=b.dataset.esave,f=b.closest('.ed');const v=n=>f.querySelector(`[name=${n}]`).value.trim();
+    const tb=v('t').replace(/\s/g,''),m=tb.match(/^主(\d+)$/),d={name:v('name')||'未命名',t:m?+m[1]:(+tb||0),main:!!m,brand:v('brand'),title:v('title')};
+    b.disabled=true;try{await FB.adminSaveCard(id,d);cards.set(id,{...(cards.get(id)||{}),...d});draw()}catch(err){alertMsg('儲存失敗：'+err.message);b.disabled=false}return}
+  if(b.dataset.ecancel){draw();return}
   const id=b.dataset.unbind||b.dataset.hide||b.dataset.restore;if(!id)return;
     if(b.dataset.unbind&&!b.dataset.sure){b.dataset.sure=1;b.textContent='確定解除？';setTimeout(()=>{delete b.dataset.sure;b.textContent='解除綁定'},4000);return}
   b.disabled=true;
@@ -110,6 +124,14 @@ document.addEventListener('click',async e=>{
     draw();
   }catch(err){alertMsg('操作失敗：'+err.message);b.disabled=false}
 });
+function openEdit(id,btn){const b=base.find(x=>x.id===id)||{},c=cards.get(id)||{},g={...b,...c};const row=btn.closest('.g');
+  const tv=g.t?(g.main?'主'+g.t:String(g.t)):'';
+  row.insertAdjacentHTML('afterend',`<div class="ed f" style="padding:10px 0 14px;border-top:1px dashed #2d2963">
+    <div><label>姓名</label><input name="name" value="${esc(g.name)}" maxlength="40"></div>
+    <div><label>桌號（例如 12、主1）</label><input name="t" value="${esc(tv)}"></div>
+    <div><label>公司／品牌</label><input name="brand" value="${esc(g.brand||'')}" maxlength="80"></div>
+    <div><label>職稱</label><input name="title" value="${esc(g.title||'')}" maxlength="60"></div>
+    <div class="row" style="grid-column:1/-1"><button class="btn sm" data-esave="${esc(id)}">儲存</button><button class="btn g sm" data-ecancel="1">取消</button></div></div>`)}
 function alertMsg(m){$('#list').insertAdjacentHTML('afterbegin',`<p class="err">${esc(m)}</p>`)}
 $('#q').addEventListener('input',draw);
 $('#reload').addEventListener('click',load);
@@ -121,19 +143,22 @@ $('#add').addEventListener('submit',async e=>{e.preventDefault();const f=new For
   catch(err){$('#amsg').textContent='新增失敗：'+err.message}});
 async function start(){
   const u=FB.adminUser();if(!u)return;
-  if(!await FB.isAdmin()){$('#lerr').textContent=`${u.email} 不是管理員帳號，請換一個帳號`;await FB.adminSignOut();return}
-  $('#login').hidden=true;$('#panel').hidden=false;$('#who').textContent='登入身分：'+u.email;load();
+  if(!await FB.isAdmin()){$('#lerr').textContent='這個帳號沒有管理權限';await FB.adminSignOut();return}
+  $('#login').hidden=true;$('#panel').hidden=false;$('#who').textContent='已登入管理後台';load();FB.notice().then(t=>{$('#nt').value=t}).catch(()=>{});
 }
-$('#in').addEventListener('click',async()=>{$('#lerr').textContent='';try{await FB.adminSignIn();start()}catch(e){$('#lerr').textContent='登入失敗：'+e.message}});
+$('#lform').addEventListener('submit',async e=>{e.preventDefault();$('#lerr').textContent='';$('#in').disabled=true;
+  try{await FB.adminSignIn($('#lu').value,$('#lp').value);$('#lp').value='';start()}catch(err){$('#lerr').textContent=/invalid|wrong|not-found|credential/i.test(err.code||'')?'帳號或密碼錯誤':'登入失敗：'+(err.code||err.message)}finally{$('#in').disabled=false}});
+$('#ntsave').addEventListener('click',async()=>{$('#ntmsg').textContent='儲存中…';try{await FB.setNotice($('#nt').value.trim());$('#ntmsg').textContent='已儲存，賓客重新整理後就會看到'}catch(e){$('#ntmsg').textContent='儲存失敗：'+e.message}});
 function parseCSV(t){t=t.replace(/^\uFEFF/,'');const rows=[];let row=[],f='',q=false;
   for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
     else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
   if(f||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()))}
 $('#imp').addEventListener('click',async()=>{const f=$('#csv').files[0];if(!f){$('#imsg').textContent='請先選擇 CSV 檔';return}
-  try{const rows=parseCSV(await f.text()),h=rows.shift().map(x=>x.trim());const ci=n=>h.indexOf(n);
-    if(ci('姓名')<0){$('#imsg').textContent='找不到「姓名」欄，請用名單範本的欄位';return}
-    const list=rows.map((r,i)=>({id:(r[ci('編號')]||'').trim()||'G'+String(i+1).padStart(4,'0'),name:(r[ci('姓名')]||'').trim(),ph:ci('手機')>=0?r[ci('手機')]:'',tk:ci('票券編號')>=0?r[ci('票券編號')]:''})).filter(x=>x.name)
-      .map(x=>{let p=String(x.ph||'').replace(/\D/g,'');if(p.startsWith('886'))p='0'+p.slice(3);return{...x,ph:p}});
+  try{const rows=parseCSV(await f.text()),h=rows.shift().map(x=>x.trim());const ci=(...n)=>n.map(x=>h.indexOf(x)).find(i=>i>=0)??-1;
+    const iid=ci('編號'),iph=ci('手機'),itk=ci('票號','票券編號');
+    if(iid<0){$('#imsg').textContent='找不到「編號」欄，請用「驗證資料-後台匯入用.csv」';return}
+    const sp=v=>String(v||'').split(/[|;；、,，]/).map(x=>x.trim()).filter(Boolean);
+    const list=rows.map(r=>({id:(r[iid]||'').trim(),phones:iph>=0?sp(r[iph]).map(p=>{p=p.replace(/\D/g,'');return p.startsWith('886')?'0'+p.slice(3):p}):[],tickets:itk>=0?sp(r[itk]):[]})).filter(x=>x.id);
     $('#imp').disabled=true;await FB.importSecrets(list,(n,t)=>{$('#imsg').textContent=`匯入中 ${n} / ${t}…`});
     $('#imsg').textContent=`完成：${list.length} 位賓客的報到驗證資料已匯入`}
   catch(e){$('#imsg').textContent='匯入失敗：'+e.message}finally{$('#imp').disabled=false}});

@@ -2,10 +2,11 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // 管理員：用 Google 帳號登入，Email 列在這裡
+    // 管理員：帳號密碼登入（Lulu → lulu@admin.liongala）或列名的 Google 帳號
     function isAdmin() {
-      return request.auth != null && request.auth.token.email_verified == true
-        && request.auth.token.email.lower() in ADMIN_EMAILS;
+      return request.auth != null && request.auth.token.email != null
+        && request.auth.token.email.lower() in ADMIN_EMAILS
+        && (request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'password');
     }
     function signedIn() { return request.auth != null; }
     function ownerOf(gid) {
@@ -49,11 +50,9 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['uid','code','at'])
         && request.resource.data.uid == request.auth.uid
         && exists(/databases/$(database)/documents/secrets/$(gid))
-        && request.resource.data.code is string && request.resource.data.code.size() >= 4
-        && request.resource.data.code in [
-             get(/databases/$(database)/documents/secrets/$(gid)).data.ph,
-             get(/databases/$(database)/documents/secrets/$(gid)).data.ph4,
-             get(/databases/$(database)/documents/secrets/$(gid)).data.tk];
+        && request.resource.data.code is string
+        && (get(/databases/$(database)/documents/secrets/$(gid)).data.get('open', false) == true
+            || request.resource.data.code in get(/databases/$(database)/documents/secrets/$(gid)).data.get('codes', []));
       allow delete: if isAdmin();
     }
 
@@ -61,6 +60,12 @@ service cloud.firestore {
     match /secrets/{gid} { allow read, write: if isAdmin(); }
 
     // 手機／票券查詢：只能用雜湊值單筆查，不能列出
+    // 公告文字：大家可讀，管理員可改
+    match /site/{d} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
     match /lookup/{key} {
       allow get: if signedIn();
       allow list: if false;

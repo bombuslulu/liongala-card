@@ -58,7 +58,14 @@ button.chip[aria-pressed=true]{background:var(--gold);color:#1a1440;border-color
 .tno{text-align:center;padding:8px 0}
 .tno b{display:block;font:900 clamp(64px,22vw,104px)/1 "Noto Serif TC";color:var(--gold2);text-shadow:0 0 40px rgba(230,201,138,.5)}
 .tno span{letter-spacing:.2em;color:var(--gold);font-size:13px}
-.map{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin-top:10px}
+.map{position:relative;aspect-ratio:700/1700;margin-top:10px;border:1px solid rgba(230,201,138,.25);border-radius:14px;background:rgba(255,255,255,.02)}
+.map .t{position:absolute;width:12.4%;transform:translate(-50%,-50%);font-size:13px}
+.map .stg{position:absolute;left:26.4%;top:2.4%;width:44.3%;height:9.8%;display:grid;place-items:center;border-radius:8px;background:linear-gradient(90deg,var(--vio),var(--pink));font-weight:700;letter-spacing:.3em;font-size:13px}
+.map .door{position:absolute;left:0;top:50%;padding:6px 8px;font-size:12px;color:var(--mute);border:1px dashed rgba(230,201,138,.35);border-left:0;border-radius:0 8px 8px 0}
+.notice{border-color:var(--gold);color:var(--gold2);white-space:pre-wrap}
+.pk{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:8px;padding:12px 14px;border-radius:12px;border:1px solid rgba(230,201,138,.35);background:rgba(255,255,255,.04);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.pk b{font-size:17px}.pk span{color:var(--gold2);font-size:14px}
+.addtag{display:flex;gap:6px;margin-top:8px}.addtag .in{min-height:40px;font-size:15px}
 .stage{grid-column:1/-1;text-align:center;padding:8px;border-radius:10px;background:linear-gradient(90deg,var(--vio),var(--pink));font-weight:700;letter-spacing:.3em;font-size:13px}
 .t{aspect-ratio:1;border-radius:50%;border:1px solid rgba(230,201,138,.35);display:grid;place-items:center;font-size:11px;color:var(--mute);background:rgba(255,255,255,.03)}
 .t.main{background:rgba(230,201,138,.18);color:var(--gold2)}
@@ -156,7 +163,7 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
 .pw{margin-bottom:8px}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media(max-width:420px){.nav b{font-size:13px}.nav small{font-size:10px}.map{gap:3px}.t{font-size:9px}}
+@media(max-width:420px){.nav b{font-size:13px}.nav small{font-size:10px}.map .t{font-size:11px}}
 </style>
 </head>
 <body>
@@ -174,18 +181,21 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
     </div>
   </div>
   <div class="wrap">
+    <div class="card notice" id="note1" hidden></div>
     <form class="card" id="ckForm" autocomplete="off">
       <h2>賓客報到</h2>
-      <p class="lbl">輸入姓名、手機或票券編號（活動通票券、公關票皆可）</p>
+      <p class="lbl">輸入姓名關鍵字、手機或票號</p>
       <div class="row">
-        <input class="in" id="q" placeholder="例如：陳立恆／0912345678／LG-0028" aria-label="姓名、手機或票券編號">
+        <input class="in" id="q" placeholder="例如：陳、Allen、0912345678" aria-label="姓名關鍵字、手機或票號">
         <button class="btn" type="submit">查詢報到</button>
       </div>
       <div id="vf" hidden style="margin-top:12px">
-        <p class="lbl" id="vfl">為保護你的名片，請輸入報名時手機的末四碼或票券編號</p>
-        <div class="row"><input class="in" id="vq" placeholder="手機末四碼，或 LG-0028" aria-labelledby="vfl" autocomplete="off"><button class="btn" type="button" id="vbtn">確認身分</button></div>
+        <p class="lbl" id="vfl">為保護你的名片，請輸入報名手機的末四碼或票號</p>
+        <div class="row"><input class="in" id="vq" placeholder="手機末四碼或票號" inputmode="numeric" aria-labelledby="vfl" autocomplete="off"><button class="btn" type="button" id="vbtn">確認身分</button></div>
       </div>
+      <div id="pick"></div>
       <p class="err" id="err" role="alert"></p>
+      <p class="hint" id="nf" style="color:var(--gold2)">找不到嗎？請洽詢現場報到處</p>
       <p class="hint">報到完成後，這支手機就會綁定你的名片，之後只有這支手機能修改。報到與填寫商務名片是分開的，先報到就能看桌次、直接入場。</p>
       <div class="row" style="margin-top:12px"><button type="button" class="btn ghost sm" id="demo">以示範賓客體驗</button></div>
     </form>
@@ -193,7 +203,7 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
     <div class="card">
       <h2>今晚，從認識同桌開始</h2>
       <p style="margin:0;color:#d8dbf5">大獅之夜聚集人脈，SENZFOR 連結人脈。報到完成後，你會拿到專屬桌次、一張數位商務名片，並看見同桌與全場「能提供什麼、正在找什麼」。</p>
-      <div class="stat"><div><b>60</b><span>桌（含雙主桌）</span></div><div><b>600</b><span>基準席次</span></div><div><b>∞</b><span>跨界可能</span></div></div>
+      <div class="stat"><div><b>60</b><span>桌（含雙主桌）</span></div><div><b id="nSeat">579</b><span>位賓客</span></div><div><b>∞</b><span>跨界可能</span></div></div>
     </div>
     <p class="pw">Powered by SENZFOR <button class="egg" data-egg aria-label="✦">✦</button></p>
     <div class="contact"><a class="line" href="https://line.me/R/ti/p/%40490ptyly" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s6-3.5 8.2-6.1C21.6 14.1 22 12.6 22 11c0-4.4-4.5-8-10-8z"/></svg>歡迎與 SENZFOR 團隊聯繫</a>
@@ -209,6 +219,7 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
   </div>
   <div class="wrap">
     <div id="v-home">
+      <div class="card notice" id="note2" hidden></div>
       <div class="card" style="text-align:center">
         <div class="ok">✓ 已完成報到</div>
         <p class="hint" id="ckTime" style="margin-top:4px"></p><button type="button" class="star" id="sw" style="margin-top:2px">不是本人？重新報到</button>
@@ -367,6 +378,8 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const ls={get(k,d){try{const v=localStorage.getItem('lg26_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('lg26_'+k,JSON.stringify(v))}catch(e){}}};
 let sel=null,me=null,saves=new Set(ls.get('saves',[])),filt='';
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)};
+// 合翼廳 60 桌座位圖（依現場平面圖座標）
+const SEATMAP=[['主1',902,450],['主2',1068,450],[1,660,470],[2,767,470],[3,1245,498],[9,660,577],[8,767,577],[7,873,612],[6,1033,612],[5,1138,630],[4,1245,617],[10,660,687],[11,767,687],[12,873,718],[13,1033,718],[14,1138,740],[15,1245,725],[21,660,795],[20,767,795],[19,873,828],[18,1033,828],[17,1138,835],[16,1245,835],[22,660,905],[23,767,905],[24,873,935],[25,1033,935],[26,1138,945],[27,1245,945],[32,660,1095],[31,767,1095],[30,873,1095],[29,1033,1095],[28,1138,1155],[33,660,1203],[34,767,1203],[35,873,1203],[36,1033,1203],[37,1138,1265],[42,660,1312],[41,767,1312],[40,873,1312],[39,1033,1312],[38,1138,1375],[43,660,1420],[44,767,1420],[45,873,1420],[46,1033,1420],[47,1138,1488],[51,660,1530],[50,767,1530],[49,873,1530],[48,1033,1530],[52,660,1637],[53,767,1637],[54,873,1637],[55,1033,1637],[59,660,1745],[58,767,1745],[57,873,1745],[56,1033,1745]];
 const tlabel=g=>!g.t?'桌次待公布':g.main?`主桌 ${g.t}`:`第 ${g.t} 桌`;
 
 // 正式模式：向雲端綁定，成功才進入
@@ -389,31 +402,47 @@ function enter(g){
 }
 const nq=v=>String(v||'').replace(/[\s\-－]/g,'').toUpperCase();
 let pend=[];
-function askVerify(list){pend=list;$('#vf').hidden=false;$('#vq').value='';$('#err').textContent=list.length>1?'有同名賓客，請輸入手機末四碼或票券編號確認是哪一位':'';setTimeout(()=>$('#vq').focus(),50)}
-$('#ckForm').addEventListener('submit',async e=>{e.preventDefault();const q=nq($('#q').value);$('#vf').hidden=true;pend=[];
-  if(!q){$('#err').textContent='請輸入姓名、手機或票券編號';return}
+const OTHER_MSG='這張名片已在另一支手機完成報到。若那不是你，請到現場報到處，由工作人員協助轉移。';
+function askVerify(list){pend=list;$('#vf').hidden=false;$('#vq').value='';$('#err').textContent='';setTimeout(()=>$('#vq').focus(),50)}
+function showPick(list,code){
+  $('#pick').innerHTML=`<p class="lbl" style="margin-top:12px">找到 ${list.length} 位，請點選你的名字</p>`+list.slice(0,30).map(g=>`<button type="button" class="pk" data-pick="${esc(g.id)}"><b>${esc(g.name)}</b><span>${tlabel(g)}</span></button>`).join('')+(list.length>30?'<p class="hint">結果太多，請多打幾個字</p>':'');
+  pend=[];showPick.code=code||'';
+}
+async function choose(g){
+  $('#pick').innerHTML='';
+  if(DEMO){enter(g);return}
+  if(showPick.code){checkin(g,showPick.code);return}
+  if(!g.v){checkin(g,'open');return}
+  $('#err').textContent='確認中…';
+  const r=await FB.claim(g.id,'').catch(()=>'bad');
+  if(r==='mine'){$('#err').textContent='';enter(g);return}
+  if(r==='other'){$('#err').textContent=OTHER_MSG;return}
+  $('#err').textContent='';askVerify([g]);
+}
+$('#ckForm').addEventListener('submit',async e=>{e.preventDefault();const raw=$('#q').value.trim(),q=nq(raw);$('#vf').hidden=true;$('#pick').innerHTML='';pend=[];
+  if(!q){$('#err').textContent='請輸入姓名關鍵字、手機或票號';return}
   const d=q.replace(/\D/g,'');
-  if(!DEMO&&(d.length>=8||/^[A-Z]{1,4}\d{2,}$/.test(q))){
-    $('#err').textContent='查詢中…';let gid=null;
-    try{gid=await FB.lookup('p',d)||await FB.lookup('t',q)}catch(e){console.warn(e)}
-    const hit=gid&&G.find(x=>x.id===gid);
-    if(hit){checkin(hit,d.length>=8?d:q);return}
+  if(!DEMO&&d.length>=8&&d.length===q.length){
+    $('#err').textContent='查詢中…';let ids=[];
+    try{ids=await FB.lookup('p',d);if(!ids.length)ids=await FB.lookup('t',d)}catch(e){console.warn(e)}
+    const hits=ids.map(id=>G.find(x=>x.id===id)).filter(Boolean);
+    $('#err').textContent='';
+    if(hits.length===1){checkin(hits[0],d);return}
+    if(hits.length>1){showPick(hits,d);return}
+    $('#err').textContent='查不到這組號碼，可以改用姓名查詢';return;
   }
-  const hit=DEMO&&G.find(x=>(d.length>=8&&x.ph&&x.ph===d)||(x.tk&&nq(x.tk)===q));
-  if(hit){$('#err').textContent='';checkin(hit);return}
-  const byName=G.filter(x=>nq(x.name)===q);
-  if(!byName.length){$('#err').textContent='查無此賓客，請確認資料或洽報到櫃台'+(DEMO?'（示範可輸入：陳立恆）':'');return}
-  if(DEMO&&byName.length===1&&!byName[0].ph&&!byName[0].tk){$('#err').textContent='';checkin(byName[0]);return}
-  askVerify(byName)});
+  const k=raw.toLowerCase().replace(/\s+/g,'');
+  const hits=G.filter(x=>x.name.toLowerCase().replace(/\s+/g,'').includes(k));
+  if(!hits.length){$('#err').textContent='查無符合的賓客'+(DEMO?'（示範可輸入：陳）':'');return}
+  $('#err').textContent='';showPick(hits);
+});
 function verify(){const v=nq($('#vq').value),d=v.replace(/\D/g,'');
-  if(!v){$('#err').textContent='請輸入手機末四碼或票券編號';return}
-  if(!DEMO){(async()=>{for(const g of pend){$('#err').textContent='確認中…';const r=await FB.claim(g.id,v).catch(()=>'bad');
+  if(!v){$('#err').textContent='請輸入手機末四碼或票號';return}
+  (async()=>{for(const g of pend){$('#err').textContent='確認中…';const r=await FB.claim(g.id,v).catch(()=>'bad');
       if(r==='ok'||r==='mine'){$('#err').textContent='';$('#vf').hidden=true;pend=[];enter(g);return}
-      if(r==='other'&&pend.length===1){$('#err').textContent='這張名片已在另一支手機完成報到。若那不是你，請到現場服務台，由工作人員協助轉移。';return}}
-    $('#err').textContent='資料不符，請再確認一次，或洽現場服務台協助'})();return}
-  const g=pend.find(x=>(d.length>=4&&x.ph&&x.ph.endsWith(d))||(x.tk&&nq(x.tk)===v));
-  if(!g){$('#err').textContent='資料不符，請再確認一次，或洽現場服務台協助';return}
-  $('#err').textContent='';$('#vf').hidden=true;pend=[];checkin(g)}
+      if(r==='other'){$('#err').textContent=OTHER_MSG;return}}
+    $('#err').textContent='資料不符，請再確認一次，或洽現場報到處'})()}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest&&e.target.closest('.addtag')){e.preventDefault();const b=e.target.closest('.addtag').querySelector('[data-addtag]');addTag(b.dataset.addtag)}});
 $('#vbtn').addEventListener('click',verify);
 $('#vq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();verify()}});
 $('#sw').addEventListener('click',()=>{try{localStorage.removeItem('lg26_own')}catch(e){}me=null;$('#app').hidden=true;$('#gate').hidden=false;$('#q').value='';scrollTo(0,0)});
@@ -421,26 +450,27 @@ $('#demo').addEventListener('click',()=>enter(G[0]));
 // 賓客名單：guests.json（陣列，一位一筆）存在就用正式名單，否則用示範資料
 let DEMO=true;
 const arr=v=>Array.isArray(v)?v.map(String):String(v||'').split(/[、,，\/;；]/).map(x=>x.trim()).filter(Boolean);
-const nz=(r,i)=>({id:String(r.id||'g'+(i+1)),name:String(r.name||'').trim(),ph:String(r.ph||'').replace(/\D/g,''),em:String(r.em||'').trim(),tk:String(r.tk||'').trim(),
-  brand:String(r.brand||'').trim(),title:String(r.title||'').trim(),ind:String(r.ind||'').trim()||'企業服務',t:+r.t||0,main:!!(+r.main||r.main===true),
+const nz=(r,i)=>({n:+r.n||1,v:r.v===undefined?1:+r.v,id:String(r.id||'g'+(i+1)),name:String(r.name||'').trim(),ph:String(r.ph||'').replace(/\D/g,''),em:String(r.em||'').trim(),tk:String(r.tk||'').trim(),
+  brand:String(r.brand||'').trim(),title:String(r.title||'').trim(),ind:String(r.ind||'').trim(),t:+r.t||0,main:!!(+r.main||r.main===true),
   bio:String(r.bio||'').trim(),link:String(r.link||'').trim(),offer:arr(r.offer),seek:arr(r.seek),pub:r.pub!==false&&r.pub!==0&&r.pub!=='0'});
 G=G.map(nz);
 let BASE=G.map(g=>({...g,offer:[...g.offer],seek:[...g.seek]})),lastSync=0,syncing=false;
-const CK=['name','brand','title','ind','bio','link','ph','em','pub','offer','seek','t','main'];
+const CK=['name','brand','title','ind','bio','link','ph','em','pub','offer','seek','t','main','n'];
 function applyCards(list){
   const m=new Map(list.map(c=>[c.id,c]));
   const out=[];for(const b of BASE){const c=m.get(b.id);if(c&&c.removed)continue;const g={...b};if(c)for(const k of CK)if(c[k]!==undefined)g[k]=c[k];out.push(nz(g))}
   for(const c of list)if(c.added&&!c.removed&&!BASE.some(b=>b.id===c.id))out.push(nz(c));
   G=out;
 }
+function showNotice(t){for(const id of ['#note1','#note2']){const el=$(id);el.textContent=t||'';el.hidden=!t}}
 async function refresh(force){
   if(DEMO||syncing||(!force&&Date.now()-lastSync<180000))return;syncing=true;
-  try{applyCards(await FB.cards());lastSync=Date.now();if(me){const g=G.find(x=>x.id===me.id);if(g&&!$('#v-card').hidden){}else if(g)me=Object.assign({},g);render()}}
+  try{const [cs,nt]=await Promise.all([FB.cards(),FB.notice().catch(()=>'')]);applyCards(cs);showNotice(nt);lastSync=Date.now();if(me){const g=G.find(x=>x.id===me.id);if(g&&!$('#v-card').hidden){}else if(g)me=Object.assign({},g);render()}}
   catch(e){console.warn(e)}finally{syncing=false}
 }
 (async()=>{
   try{const r=await fetch('guests.json',{cache:'no-store'});if(r.ok){const j=await r.json();const l=(Array.isArray(j)?j:j.guests||[]).map(nz).filter(g=>g.name);if(l.length){G=l;BASE=l.map(g=>({...g}));DEMO=!window.FB;$('#demo').hidden=!DEMO}}}catch(e){}
-  if(!DEMO)await refresh(true);
+  if(!DEMO){$('#nSeat').textContent=G.reduce((n,g)=>n+(g.n||1),0);await refresh(true)}
   const own=ls.get('own',null),g=own&&G.find(x=>x.id===own);
   if(g&&$('#app').hidden&&(DEMO||await FB.isMine(g.id).catch(()=>false)))enter(g);
 })();
@@ -448,10 +478,10 @@ async function refresh(force){
 function person(g,opt={}){
   const fit=opt.fit?`<div class="fit">合作契合點：${opt.fit}</div>`:'';
   return `<div class="p"><h3><span>${esc(g.name)}</span><button class="star" data-save="${g.id}" aria-pressed="${saves.has(g.id)}">${saves.has(g.id)?'★ 已收藏':'☆ 收藏'}</button></h3>
-  <div class="sub">${esc(g.brand)}｜${esc(g.title)}・${esc(g.ind)}・${tlabel(g)}</div>${contact(g)}
-  ${opt.short?'':`<div style="font-size:15px">${esc(g.bio)}</div>`}
-  <div class="k">能提供</div><div class="chips">${g.offer.map(x=>`<span class="chip g">${esc(x)}</span>`).join('')}</div>
-  ${opt.short?'':`<div class="k">正在尋找</div><div class="chips">${g.seek.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>`}${fit}</div>`;
+  <div class="sub">${[[g.brand,g.title].filter(Boolean).map(esc).join('｜'),esc(g.ind),tlabel(g)+(g.n>1?`（${g.n} 位）`:'')].filter(Boolean).join('・')}</div>${contact(g)}
+  ${opt.short||!g.bio?'':`<div style="font-size:15px">${esc(g.bio)}</div>`}
+  ${g.offer.length?`<div class="k">能提供</div><div class="chips">${g.offer.map(x=>`<span class="chip g">${esc(x)}</span>`).join('')}</div>`:''}
+  ${opt.short||!g.seek.length?'':`<div class="k">正在尋找</div><div class="chips">${g.seek.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>`}${fit}</div>`;
 }
 function contact(g){const ph=String(g.ph||'').trim(),em=String(g.em||'').trim();if(!ph&&!em)return '';
   return `<div class="ct">${ph?`<a href="tel:${esc(ph.replace(/[^\d+]/g,''))}">📱 ${esc(ph)}</a>`:''}${em&&/^[^\s@<>"']+@[^\s@<>"']+$/.test(em)?`<a href="mailto:${esc(em)}">✉ ${esc(em)}</a>`:''}</div>`}
@@ -459,10 +489,10 @@ const others=()=>G.filter(g=>g.id!==me.id&&g.pub!==false);
 function render(){
   $('#hello').textContent=`${me.name}，歡迎蒞臨大獅之夜`;
   $('#tno').textContent=me.main?'主'+me.t:me.t;$('#tno2').textContent=`TABLE ${me.main?'VIP '+me.t:me.t}`;
-  let m='<div class="stage">STAGE 舞台</div><div class="spacer"></div>';
   const cls=(n,mn)=>(!!me.main===mn&&me.t===n?' me':'')+(sel&&sel.n===n&&sel.mn===mn?' sel':'');
-  m+=[1,2].map(n=>`<button type="button" class="t main${cls(n,true)}" data-tb="${n}" data-mn="1" aria-label="主桌 ${n}">主${n}</button>`).join('')+'<div class="spacer"></div>';
-  for(let n=1;n<=58;n++)m+=`<button type="button" class="t${cls(n,false)}" data-tb="${n}" data-mn="0" aria-label="第 ${n} 桌">${n}</button>`;
+  let m='<div class="stg">舞台</div><div class="door">入口</div>';
+  for(const [k,x,y] of SEATMAP){const mn=k[0]==='主',n=+String(k).replace('主','');
+    m+=`<button type="button" class="t${mn?' main':''}${cls(n,mn)}" style="left:${((x-600)/7).toFixed(2)}%;top:${((y-100)/17).toFixed(2)}%" data-tb="${n}" data-mn="${mn?1:0}" aria-label="${mn?'主桌 '+n:'第 '+n+' 桌'}">${esc(k)}</button>`}
   $('#map').innerHTML=m;renderTable();
   const mates=others().filter(g=>g.t===me.t&&!!g.main===!!me.main);
   $('#homeMates').innerHTML=mates.slice(0,2).map(g=>person(g,{short:1})).join('')||'<p class="hint">同桌賓客尚未公開名片。</p>';
@@ -476,7 +506,7 @@ function renderTable(){
   const lb=sel.mn?`主桌 ${sel.n}`:`第 ${sel.n} 桌`,mine=!!me.main===sel.mn&&me.t===sel.n;
   const l=others().filter(g=>g.t===sel.n&&!!g.main===sel.mn);
   el.innerHTML=`<div class="tbox"><h3><span>${lb}${mine?'（我的桌）':''}</span><button type="button" class="star" data-tb="${sel.n}" data-mn="${sel.mn?1:0}">收起</button></h3>
-  <p class="hint" style="margin:2px 0 0">已公開名片 ${l.length} 位／共 10 席</p>${l.map(g=>person(g,{short:1})).join('')||'<p class="hint">這桌賓客尚未公開商務名片，入座後可以直接打個招呼。</p>'}</div>`;
+  <p class="hint" style="margin:2px 0 0">共 ${l.reduce((n,g)=>n+(g.n||1),0)} 位</p>${l.map(g=>person(g,{short:1})).join('')||'<p class="hint">這桌賓客尚未公開商務名片，入座後可以直接打個招呼。</p>'}</div>`;
 }
 function renderAll(){
   const s=$('#s').value.trim().toLowerCase();
@@ -484,7 +514,13 @@ function renderAll(){
   $('#inds').innerHTML=['全部',...allInds().filter(i=>IND.includes(i)||others().some(g=>g.ind===i))].map(i=>`<button class="chip" data-ind="${esc(i)}" aria-pressed="${(i==='全部'&&!filt)||i===filt}">${esc(i)}</button>`).join('');
   $('#all').innerHTML=`<p class="hint">共 ${list.length} 位已公開賓客</p>`+(list.map(g=>person(g,{short:1})).join('')||'<p class="hint">沒有符合的人脈，換個關鍵字試試。</p>');
 }
-function tagBox(el,arr){$(el).innerHTML=TAGS.map(t=>`<button type="button" class="chip" data-tag="${t}" aria-pressed="${arr.includes(t)}">${t}</button>`).join('')}
+function tagBox(el,arr){const all=[...TAGS,...arr.filter(t=>!TAGS.includes(t))];
+  $(el).innerHTML=all.map(t=>`<button type="button" class="chip" data-tag="${esc(t)}" aria-pressed="${arr.includes(t)}">${esc(t)}</button>`).join('')+
+  `<div class="addtag"><input class="in" maxlength="12" placeholder="自己新增標籤，例如：醫美通路" aria-label="自己新增標籤"><button type="button" class="btn sm ghost" data-addtag="${el}">＋ 新增</button></div>`}
+function addTag(el){const box=$(el),inp=box.querySelector('.addtag input'),v=inp.value.trim().replace(/[<>]/g,'').slice(0,12);if(!v)return;
+  const ex=[...box.querySelectorAll('[data-tag]')].find(b=>b.dataset.tag===v);
+  if(ex)ex.setAttribute('aria-pressed','true');else{const b=document.createElement('button');b.type='button';b.className='chip';b.dataset.tag=v;b.setAttribute('aria-pressed','true');b.textContent=v;box.querySelector('.addtag').before(b)}
+  inp.value='';inp.focus()}
 function renderCard(){
   $('#f-name').value=me.name;$('#f-brand').value=me.brand;$('#f-title').value=me.title;$('#f-bio').value=me.bio;$('#f-link').value=me.link||'';$('#f-ph').value=me.ph||'';$('#f-em').value=me.em||'';$('#f-pub').checked=me.pub;
   const cu=!IND.includes(me.ind);
@@ -506,6 +542,8 @@ $('#f-ind').addEventListener('change',e=>{const o=e.target.value===OTHER;$('#f-i
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.tag){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')}
+  if(b.dataset.addtag)addTag(b.dataset.addtag);
+  if(b.dataset.pick){const g=G.find(x=>x.id===b.dataset.pick);if(g)choose(g)}
   if(b.dataset.ind){filt=b.dataset.ind==='全部'?'':b.dataset.ind;renderAll()}
   if(b.dataset.save){const id=b.dataset.save;saves.has(id)?saves.delete(id):(saves.add(id),toast('已收藏，可於「我的名片」回顧'));ls.set('saves',[...saves]);render()}
   if(b.dataset.tb){const n=+b.dataset.tb,mn=b.dataset.mn==='1';sel=(sel&&sel.n===n&&sel.mn===mn)?null:{n,mn};render();if(sel)$('#tbl').scrollIntoView({behavior:'smooth',block:'nearest'})}

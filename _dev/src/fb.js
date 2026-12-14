@@ -1,7 +1,7 @@
 // 大獅之夜：Firebase 資料層（打包成 public/fb.js，掛在 window.FB）
 import { initializeApp } from 'firebase/app';
-import { getAuth, connectAuthEmulator, signInAnonymously, signInWithCredential, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
-import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, serverTimestamp, writeBatch, Timestamp } from 'firebase/firestore';
+import { getAuth, connectAuthEmulator, signInAnonymously, signInWithCredential, signInWithEmailAndPassword, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, serverTimestamp, writeBatch, Timestamp, arrayUnion } from 'firebase/firestore';
 import config from './config.js';
 
 const app = initializeApp(config);
@@ -58,7 +58,9 @@ const FB = {
   async lookup(kind, v) {
     await ready();
     const s = await getDoc(doc(db, 'lookup', await lookupKey(kind, v)));
-    return s.exists() ? s.data().gid : null;
+    if (!s.exists()) return [];
+    const d = s.data();
+    return d.gids || (d.gid ? [d.gid] : []);
   },
   // 綁定：mine=已是這支手機；other=已被其他手機綁定；bad=驗證碼不符；ok=剛綁定
   async claim(gid, code) {
@@ -92,8 +94,10 @@ const FB = {
   },
 
   // ===== 管理後台 =====
-  async adminSignIn(testEmail) {
-    if (EMU && testEmail) await signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub: testEmail, email: testEmail, email_verified: true })));
+  // 管理員：帳號 Lulu 對應到 Firebase 的 lulu@admin.liongala（密碼由 Firebase 伺服器驗證）
+  async adminSignIn(user, pw) {
+    if (EMU && user && !pw) await signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub: user, email: user, email_verified: true })));
+    else if (user && pw) await signInWithEmailAndPassword(auth, String(user).trim().toLowerCase() + '@admin.liongala', pw);
     else await signInWithPopup(auth, new GoogleAuthProvider());
     return auth.currentUser;
   },
@@ -107,22 +111,27 @@ const FB = {
     const s = await getDocs(collection(db, 'claims'));
     return s.docs.map(d => ({ id: d.id, ...d.data() }));
   },
+  async notice() { await ready(); const s = await getDoc(doc(db, 'site', 'main')); return s.exists() ? (s.data().notice || '') : ''; },
+  setNotice: t => setDoc(doc(db, 'site', 'main'), { notice: String(t || ''), at: serverTimestamp() }, { merge: true }),
+  adminSaveCard: (gid, d) => putCard(gid, d),
   unbind: gid => deleteDoc(doc(db, 'claims', gid)),
   hideCard: gid => putCard(gid, { removed: true }),
   whenAuth: () => new Promise(r => { const off = onAuthStateChanged(auth, u => { off(); r(u); }); }),
   restoreCard: gid => putCard(gid, { removed: false }),
-  // 匯入名單的驗證資料（手機、票券），每批 150 位
+  // 匯入驗證資料：rows = [{id, phones:[], tickets:[]}]，每批 120 位
   async importSecrets(rows, onProgress) {
-    for (let i = 0; i < rows.length; i += 150) {
+    for (let i = 0; i < rows.length; i += 120) {
       const b = writeBatch(db);
-      for (const r of rows.slice(i, i + 150)) {
-        const ph = String(r.ph || '').replace(/\D/g, ''), tk = nq(r.tk);
-        b.set(doc(db, 'secrets', r.id), { ph, ph4: ph.slice(-4), tk });
-        if (ph) b.set(doc(db, 'lookup', await lookupKey('p', ph)), { gid: r.id });
-        if (tk) b.set(doc(db, 'lookup', await lookupKey('t', tk)), { gid: r.id });
+      for (const r of rows.slice(i, i + 120)) {
+        const phones = (r.phones || []).map(p => String(p).replace(/\D/g, '')).filter(Boolean);
+        const tickets = (r.tickets || []).map(nq).filter(Boolean);
+        const codes = [...new Set([...phones, ...phones.map(p => p.slice(-4)), ...tickets])];
+        b.set(doc(db, 'secrets', r.id), { codes, open: codes.length === 0 });
+        for (const p of new Set(phones)) b.set(doc(db, 'lookup', await lookupKey('p', p)), { gids: arrayUnion(r.id) }, { merge: true });
+        for (const t of new Set(tickets)) b.set(doc(db, 'lookup', await lookupKey('t', t)), { gids: arrayUnion(r.id) }, { merge: true });
       }
       await b.commit();
-      if (onProgress) onProgress(Math.min(i + 150, rows.length), rows.length);
+      if (onProgress) onProgress(Math.min(i + 120, rows.length), rows.length);
     }
   },
   // 現場新增賓客（臨時報名）
@@ -132,9 +141,10 @@ const FB = {
     const card = {}; for (const k of CARD_KEYS) if (g[k] !== undefined) card[k] = g[k];
     Object.assign(card, { t: +g.t || 0, main: !!g.main, added: true });
     b.set(doc(db, 'dir', shardOf(g.id)), { [g.id]: card, last: g.id, at: serverTimestamp() }, { merge: true });
-    b.set(doc(db, 'secrets', g.id), { ph, ph4: ph.slice(-4), tk });
-    if (ph) b.set(doc(db, 'lookup', await lookupKey('p', ph)), { gid: g.id });
-    if (tk) b.set(doc(db, 'lookup', await lookupKey('t', tk)), { gid: g.id });
+    const codes = [...new Set([ph, ph.slice(-4), tk].filter(Boolean))];
+    b.set(doc(db, 'secrets', g.id), { codes, open: codes.length === 0 });
+    if (ph) b.set(doc(db, 'lookup', await lookupKey('p', ph)), { gids: arrayUnion(g.id) }, { merge: true });
+    if (tk) b.set(doc(db, 'lookup', await lookupKey('t', tk)), { gids: arrayUnion(g.id) }, { merge: true });
     await b.commit();
   },
 };
