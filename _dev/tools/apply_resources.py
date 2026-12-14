@@ -7,8 +7,12 @@ D = os.path.dirname(os.path.abspath(__file__))
 GL = json.load(open(os.path.join(D, 'grandlion-resources.json'), encoding='utf-8'))
 GP = os.path.join(D, '..', 'public', 'guests.json')
 G = json.load(open(GP, encoding='utf-8'))
+# 她指定的改名（名單上的暱稱 → 正式姓名），(舊名, 桌號) → 新名
+RENAME = {('小湘', 4): '鍾湘儒'}
+for g in G:
+    if (g['name'], g['t']) in RENAME: g['name'] = RENAME[(g['name'], g['t'])]
 # 指定對應：地圖上的名字 → 名單上的（姓名, 桌號）
-PIN = {'Jessie': ('黃千容Jessie', 2), 'Summer': ('Summer', 2), 'Lulu': ('許妙渝Lulu', 2), '徐暘智': ('徐暘智', 2), '林維婕': ('Rima', 10), '詹茹惠': ('Stephanie', 1)}
+PIN = {'Jessie': ('黃千容Jessie', 2), 'Summer': ('Summer', 2), 'Lulu': ('許妙渝Lulu', 2), '徐暘智': ('徐暘智', 2), '林維婕': ('Rima', 10), '詹茹惠': ('Stephanie', 1), '鍾湘濡': ('鍾湘儒', 4)}
 HAN = re.compile(r'[一-鿿]')
 n = lambda s: re.sub(r'\s+', '', s or '').lower()
 done, miss = [], []
