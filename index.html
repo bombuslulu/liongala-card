@@ -485,6 +485,13 @@ function person(g,opt={}){
 }
 function contact(g){const ph=String(g.ph||'').trim(),em=String(g.em||'').trim();if(!ph&&!em)return '';
   return `<div class="ct">${ph?`<a href="tel:${esc(ph.replace(/[^\d+]/g,''))}">📱 ${esc(ph)}</a>`:''}${em&&/^[^\s@<>"']+@[^\s@<>"']+$/.test(em)?`<a href="mailto:${esc(em)}">✉ ${esc(em)}</a>`:''}</div>`}
+// 標籤配對：完全相同，或關鍵詞有交集（自訂標籤也能配到，例如「醫師專業背書」對「醫師人脈」）
+const TSTOP=new Set(['合作','資源','專業','夥伴','經驗','客戶','客群','方案','工具','內容','服務','經營','管理','在地','網絡','社群','觀點','產業','題材','模式']);
+const tkeys=t=>{t=String(t).toLowerCase().replace(/[（(].*?[)）]/g,'');const k=new Set((t.match(/[a-z]{2,}/g)||[]));const h=t.replace(/[^\u4e00-\u9fff]+/g,'|').split('|');
+  for(const w of h)for(let i=0;i<w.length-1;i++){const b=w.slice(i,i+2);if(!/[與和的及或]/.test(b)&&!TSTOP.has(b))k.add(b)}return k};
+const TK=new Map(),tk=t=>{if(!TK.has(t))TK.set(t,tkeys(t));return TK.get(t)};
+const simTag=(x,y)=>{if(x===y)return true;const a=tk(x),b=tk(y);for(const v of a)if(b.has(v))return true;return false};
+const hit=(list)=>x=>list.some(y=>simTag(x,y));
 const others=()=>G.filter(g=>g.id!==me.id&&g.pub!==false);
 function render(){
   $('#hello').textContent=`${me.name}，歡迎蒞臨大獅之夜`;
@@ -497,7 +504,7 @@ function render(){
   const mates=others().filter(g=>g.t===me.t&&!!g.main===!!me.main);
   $('#homeMates').innerHTML=mates.slice(0,2).map(g=>person(g,{short:1})).join('')||'<p class="hint">同桌賓客尚未公開名片。</p>';
   $('#mates').innerHTML=mates.map(g=>person(g)).join('')||'<p class="hint">同桌賓客尚未公開名片。</p>';
-  const recs=others().map(g=>{const a=g.offer.filter(x=>me.seek.includes(x)),b=me.offer.filter(x=>g.seek.includes(x));return{g,s:a.length*2+b.length,a,b}}).filter(r=>r.s>0).sort((x,y)=>y.s-x.s).slice(0,4);
+  const recs=others().map(g=>{const a=g.offer.filter(hit(me.seek)),b=me.offer.filter(hit(g.seek));return{g,s:a.length*2+b.length,a,b}}).filter(r=>r.s>0).sort((x,y)=>y.s-x.s).slice(0,4);
   $('#recs').innerHTML=recs.map(r=>person(r.g,{short:1,fit:[r.a.length?`對方能提供你在找的「${r.a.join('、')}」`:'',r.b.length?`你能提供對方需要的「${r.b.join('、')}」`:''].filter(Boolean).map(esc).join('；')})).join('')||'<p class="hint">完善「我正在尋找」標籤，就能獲得推薦。</p>';
   renderAll();renderCard();renderSaves();drawWeb();
 }
@@ -678,13 +685,13 @@ bio=依名片內容寫一句 30 字內的繁體中文介紹
 
 // 闊界生態網
 let wf='all',wsel=null;
-const fitScore=(a,b)=>a.offer.filter(x=>b.seek.includes(x)).length+b.offer.filter(x=>a.seek.includes(x)).length;
+const fitScore=(a,b)=>a.offer.filter(hit(b.seek)).length+b.offer.filter(hit(a.seek)).length;
 const HUE=['#e6c98a','#b79cff','#7fd6ff','#f08cbd','#9fb4ff','#ffb37a','#c8b6ff','#ff9db8','#9ad0ff','#f6e6bd'];
 function drawWeb(){
   const s=$('#websvg');if(!s||!me||$('#v-match').hidden)return;
   const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
-  const all=[me,...others()],cx=W/2,cy=H/2,R=Math.min(W,H)*.30,r=Math.min(W,H)*.085,nr=W<420?10:13;
-  const inds=allInds().filter(i=>all.some(g=>g.ind===i)),pos={},hubs=[];
+  const all=[me,...others().filter(g=>g.offer.length||g.seek.length)].map(g=>g.ind?g:{...g,ind:'其他'}),cx=W/2,cy=H/2,R=Math.min(W,H)*.30,r=Math.min(W,H)*.085,nr=W<420?10:13;
+  const inds=[...allInds(),'其他'].filter((i,k,x)=>x.indexOf(i)===k&&all.some(g=>g.ind===i)),pos={},hubs=[];
   inds.forEach((ind,k)=>{const a=-Math.PI/2+k*2*Math.PI/inds.length,hx=cx+R*Math.cos(a),hy=cy+R*Math.sin(a);hubs.push({ind,hx,hy,lx:hx+r*.75*Math.cos(a),ly:hy+r*.75*Math.sin(a),c:HUE[IND.indexOf(ind)]||'#ffd6a5'});
     const gs=all.filter(g=>g.ind===ind);gs.forEach((g,j)=>{const b=a+Math.PI+(j-(gs.length-1)/2)*0.75;const d=gs.length===1?r*.9:r*1.05;pos[g.id]={x:hx+d*Math.cos(b),y:hy+d*Math.sin(b),c:HUE[IND.indexOf(ind)]||'#ffd6a5'}})});
   const E=[];for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){const sc=fitScore(all[i],all[j]);if(sc)E.push({a:all[i],b:all[j],sc})}
@@ -701,7 +708,7 @@ function drawWeb(){
   const info=$('#webinfo');
   if(!wsel){const n=E.filter(e=>e.a.id===me.id||e.b.id===me.id).length;info.innerHTML=`<p class="hint">全場共 ${E.length} 條合作連結，你身上有 ${n} 條。圓圈裡是賓客姓氏，金色是你，粗外框是已收藏。</p>`;return}
   const g=all.find(x=>x.id===wsel),links=E.filter(e=>e.a.id===wsel||e.b.id===wsel).map(e=>e.a.id===wsel?e.b:e.a);
-  info.innerHTML=(g.id===me.id?`<p class="hint">這是你，有 ${links.length} 條合作連結。</p>`:person(g,{short:1,fit:[g.offer.filter(x=>me.seek.includes(x)).join('、'),me.offer.filter(x=>g.seek.includes(x)).join('、')].some(Boolean)?`對方能給你「${esc(g.offer.filter(x=>me.seek.includes(x)).join('、')||'—')}」；你能給對方「${esc(me.offer.filter(x=>g.seek.includes(x)).join('、')||'—')}」`:''}))+`<p class="k">與 ${links.length} 位賓客有合作契合</p><div class="chips">${links.map(x=>`<button type="button" class="chip" data-node="${x.id}">${esc(x.id===me.id?'我':x.name)}・${esc(x.ind)}</button>`).join('')}</div>`;
+  info.innerHTML=(g.id===me.id?`<p class="hint">這是你，有 ${links.length} 條合作連結。</p>`:person(g,{short:1,fit:[g.offer.filter(hit(me.seek)).join('、'),me.offer.filter(hit(g.seek)).join('、')].some(Boolean)?`對方能給你「${esc(g.offer.filter(hit(me.seek)).join('、')||'—')}」；你能給對方「${esc(me.offer.filter(hit(g.seek)).join('、')||'—')}」`:''}))+`<p class="k">與 ${links.length} 位賓客有合作契合</p><div class="chips">${links.map(x=>`<button type="button" class="chip" data-node="${x.id}">${esc(x.id===me.id?'我':x.name)}・${esc(x.ind)}</button>`).join('')}</div>`;
 }
 const webRO=new ResizeObserver(()=>drawWeb());webRO.observe($('#web'));
 document.addEventListener('click',e=>{
