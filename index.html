@@ -349,7 +349,7 @@ body{padding:84px 0 0}
         <p class="hint" style="margin:0 0 8px">依產業分群，有合作契合（一方能提供另一方在找的）就牽起一條線，每人只畫最契合的幾條。點任一位賓客聚焦他的連結。</p>
         <div class="chips" id="wf"><button type="button" class="chip" data-wf="all" aria-pressed="true">全場網絡</button><button type="button" class="chip" data-wf="me" aria-pressed="false">只看我的連結</button><button type="button" class="chip" data-wf="saved" aria-pressed="false">我收藏的人</button></div>
         <div class="web" id="web"><svg id="websvg" role="img" aria-label="賓客依產業分群的合作網絡圖"></svg><div class="wz"><button type="button" data-wz="+" aria-label="放大">＋</button><button type="button" data-wz="-" aria-label="縮小">－</button><button type="button" data-wz="0" id="wz0" aria-label="回到全覽" hidden>⟲</button></div></div>
-        <div class="lg"><span><i style="background:var(--gold)"></i>與我有關</span><span><i style="background:#b79cff"></i>賓客之間</span><span><i style="background:var(--pink)"></i>選取中的連結</span></div><div class="lg" id="wclu"></div>
+        <div class="lg"><span><i style="background:var(--gold)"></i>與我有關</span><span><i style="background:#b79cff"></i>賓客之間</span><span><i style="background:var(--pink)"></i>選取中的連結</span><span><i style="background:repeating-linear-gradient(90deg,var(--gold) 0 4px,transparent 4px 7px)"></i>Lion 人脈圈</span></div><div class="lg" id="wclu"></div>
         <div id="webinfo"></div>
       </div>
     </div>
@@ -948,13 +948,17 @@ function drawWeb(){
   let show=wf==='me'?adj[mi]:wf==='saved'?adj[mi].filter(e=>saves.has((e.i===mi?e.b:e.a).id)):[...K];
   const foc=wsel?ix.get(wsel):whov!=null&&ix.has(whov)?ix.get(whov):null,fe=foc!=null?adj[foc]:[];
   if(foc!=null&&wf==='all'){const S=new Set(show);for(const e of fe)S.add(e);show=[...S]}
-  const nb=new Set(),act=new Set();if(foc!=null){nb.add(foc);for(const e of fe)if(show.includes(e)){nb.add(e.i);nb.add(e.j)}}
+  const LI=A.findIndex(g=>g.ind==='LION');
+  const nb=new Set(),act=new Set();if(foc!=null){nb.add(foc);for(const e of fe)if(show.includes(e)){nb.add(e.i);nb.add(e.j)}if(foc===LI&&wf==='all')A.forEach((g,i)=>nb.add(i))}
   if(wf!=='all'){act.add(mi);for(const e of show){act.add(e.i);act.add(e.j)}}
   const dim=i=>(foc!=null&&!nb.has(i))||(wf!=='all'&&!act.has(i));
   let h='<defs><radialGradient id="wglow"><stop offset="0" stop-color="#e6c98a" stop-opacity=".55"/><stop offset="1" stop-color="#e6c98a" stop-opacity="0"/></radialGradient></defs>';
   // 產業群落底圈
   const hulls=cs.map((c,q)=>{let sx=0,sy=0,m=0;A.forEach((g,i)=>{if(ci[i]===q){sx+=X(i);sy+=Y(i);m++}});sx/=m;sy/=m;let r=0;A.forEach((g,i)=>{if(ci[i]===q)r=Math.max(r,Math.hypot(X(i)-sx,Y(i)-sy)+NR(i)+8)});return {c,x:sx,y:sy,r,col:ihue(c),m}}).filter(hb=>hb.c!=='LION');
   for(const hb of hulls){const fd=foc!=null&&!A.some((g,i)=>nb.has(i)&&ci[i]===cs.indexOf(hb.c));h+=`<circle cx="${hb.x}" cy="${hb.y}" r="${hb.r}" fill="${hb.col}" fill-opacity="${fd?.02:.06}" stroke="${hb.col}" stroke-opacity="${fd?.08:.28}" stroke-dasharray="2 5"/>`}
+  // Lion 的人脈圈：從中心連到全場每位有填資源的賓客（金色細線，和「資源契合」的線分開；人脈越多的線越粗）
+  if(LI>=0&&wf==='all')for(let i=0;i<A.length;i++){if(i===LI)continue;const on=foc===LI||foc===i,op=foc==null?.34:on?(foc===LI?.6:.45):.03;
+    h+=`<line x1="${X(LI)}" y1="${Y(LI)}" x2="${X(i)}" y2="${Y(i)}" stroke="#e6c98a" stroke-opacity="${op}" stroke-width="${(.6+.28*Math.sqrt(WL.deg[i]))*Math.min(1.3,rz)}" stroke-dasharray="${on?'none':'3 4'}"/>`}
   // 連線：同群用產業色、跨群用紫、與我有關用金、選取中用粉
   const ordered=show.slice().sort((a,b)=>(fe.includes(a)?1:0)-(fe.includes(b)?1:0)||(mine(a)?1:0)-(mine(b)?1:0));
   for(const e of ordered){const on=fe.includes(e),my=mine(e),same=ci[e.i]===ci[e.j];
@@ -989,6 +993,8 @@ function drawWeb(){
   const info=$('#webinfo');
   if(!wsel){const n=adj[mi].length;info.innerHTML=`<p class="hint">${E.length<10?'賓客陸續填好「我能提供／我正在尋找」後，連結會一條條長出來。':''}全場共 ${E.length} 條合作契合，圖上每人只畫最契合的 ${WTOP} 條（線越粗越契合）。你有 ${n} 條，點任一位賓客看完整連結。雙指或 Ctrl＋滾輪縮放、拖曳移動。</p>`;return}
   const gi=ix.get(wsel),g=A[gi],links=adj[gi].slice().sort((a,b)=>b.sc-a.sc).map(e=>e.i===gi?e.b:e.a);
+  if(gi===LI){const circ=A.filter((x,i)=>i!==LI).sort((a,b)=>WL.deg[ix.get(b.id)]-WL.deg[ix.get(a.id)]);
+    info.innerHTML=person({...g,ind:(G.find(x=>x.id===g.id)||{}).ind||''},{short:1,fit:fitText(g)})+`<p class="k">人脈圈：串聯全場 ${circ.length} 位有填資源的賓客</p><div class="chips">${circ.map(x=>`<button type="button" class="chip" data-node="${x.id}">${esc(x.id===me.id?'我':x.name)}・${esc(guessInd(x))}</button>`).join('')}</div><p class="k">其中 ${links.length} 位與他的資源直接契合</p><div class="chips">${links.map(x=>`<button type="button" class="chip" data-node="${x.id}">${esc(x.id===me.id?'我':x.name)}</button>`).join('')}</div>`;return}
   info.innerHTML=(g.id===me.id?`<p class="hint">這是你，有 ${links.length} 條合作連結。</p>`:person(g.ind==='LION'?{...g,ind:(G.find(x=>x.id===g.id)||{}).ind||''}:g,{short:1,fit:fitText(g)}))+`<p class="k">與 ${links.length} 位賓客有合作契合（由高到低）</p><div class="chips">${links.map(x=>`<button type="button" class="chip" data-node="${x.id}">${esc(x.id===me.id?'我':x.name)}・${esc(guessInd(x))}</button>`).join('')}</div>`;
 }
 const wreq=()=>{if(!wraf)wraf=requestAnimationFrame(()=>{wraf=0;drawWeb()})};
