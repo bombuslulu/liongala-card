@@ -93,10 +93,10 @@ const FB = {
   },
 
   // ===== 管理後台 =====
-  // 管理員：帳號 Lulu 對應到 Firebase 的 lulu@admin.liongala（密碼由 Firebase 伺服器驗證）
+  // 管理員：帳號 Lulu 對應到 Firebase 的 lulu@admin.liongala；輸入完整 Email（例如 happenglobal@gmail.com）就直接用該 Email 登入（密碼由 Firebase 伺服器驗證）
   async adminSignIn(user, pw) {
     if (EMU && user && !pw) await signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub: user, email: user, email_verified: true })));
-    else if (user && pw) await signInWithEmailAndPassword(auth, String(user).trim().toLowerCase() + '@admin.liongala', pw);
+    else if (user && pw) { const u = String(user).trim().toLowerCase(); await signInWithEmailAndPassword(auth, u.includes('@') ? u : u + '@admin.liongala', pw); }
     else await signInWithPopup(auth, new GoogleAuthProvider());
     return auth.currentUser;
   },
