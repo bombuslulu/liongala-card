@@ -117,6 +117,7 @@ const FB = {
   hideCard: gid => putCard(gid, { removed: true }),
   whenAuth: () => new Promise(r => { const off = onAuthStateChanged(auth, u => { off(); r(u); }); }),
   restoreCard: gid => putCard(gid, { removed: false }),
+  // 不再開放只憑姓名報到：沒有手機／票號的賓客只能用工作人員產生的報到碼（open 一律 false）
   // 匯入驗證資料：rows = [{id, phones:[], tickets:[]}]，每批 120 位
   async importSecrets(rows, onProgress) {
     for (let i = 0; i < rows.length; i += 120) {
@@ -125,7 +126,7 @@ const FB = {
         const phones = (r.phones || []).map(p => String(p).replace(/\D/g, '')).filter(Boolean);
         const tickets = (r.tickets || []).map(nq).filter(Boolean);
         const codes = [...new Set([...phones, ...phones.map(p => p.slice(-4)), ...tickets])];
-        b.set(doc(db, 'secrets', r.id), { codes, open: codes.length === 0 });
+        b.set(doc(db, 'secrets', r.id), { codes, open: false });
         for (const p of new Set(phones)) b.set(doc(db, 'lookup', await lookupKey('p', p)), { gids: arrayUnion(r.id) }, { merge: true });
         for (const t of new Set(tickets)) b.set(doc(db, 'lookup', await lookupKey('t', t)), { gids: arrayUnion(r.id) }, { merge: true });
       }

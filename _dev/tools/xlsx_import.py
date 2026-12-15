@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """報到名單 xlsx（欄位：票號、姓名、手機、信箱、桌號）→ public/guests.json（只含姓名、桌號）
-與 驗證資料 CSV（給後台匯入，含手機與票號，不公開）。一列＝一位，同名也分開列（例如團隊 10 位就 10 筆）。
+與 驗證資料 CSV（給後台匯入，含手機與票號，不公開）。一列＝一位，同名也分開列（例如團隊 10 位就 10 筆）。可加「報名人手機」欄，幫別人報名者的手機也能驗證。
 用法：python3 -I tools/xlsx_import.py 名單.xlsx public/guests.json 驗證資料.csv [舊的 guests.json]
 給了舊的 guests.json 時，沿用舊編號（先比對 姓名＋桌號 的第幾個座位，再比對同名換桌），
 新座位接在最大編號之後，並保留舊資料的公司／職稱／資源欄位，已報到綁定與名片不會錯位。"""
@@ -13,7 +13,7 @@ ws = openpyxl.load_workbook(src, read_only=True, data_only=True).worksheets[0]
 rows = list(ws.iter_rows(values_only=True))
 head = [str(h or '').strip() for h in rows[0]]
 col = lambda *names: next((head.index(n) for n in names if n in head), None)
-ci = dict(tk=col('票號', '票券編號'), name=col('姓名'), ph=col('手機'), em=col('信箱', 'Email'), t=col('桌號', '桌次'))
+ci = dict(tk=col('票號', '票券編號'), name=col('姓名'), ph=col('手機'), rp=col('報名人手機'), em=col('信箱', 'Email'), t=col('桌號', '桌次'))
 g = []
 for r in rows[1:]:
     if not r or not any(r): continue
@@ -22,11 +22,20 @@ for r in rows[1:]:
     if not name: continue
     name = RENAME.get((name, table), name)
     e = dict(name=name, table=table, n=1, phones=[], tickets=[]); g.append(e)
-    ph = re.sub(r'\D', '', val('ph'))
-    if ph.startswith('886'): ph = '0' + ph[3:]
-    if ph and ph not in e['phones']: e['phones'].append(ph)
+    for k in ('ph', 'rp'):  # 本人手機、報名人手機（幫別人報名的人）都可驗證
+        ph = re.sub(r'\D', '', val(k))
+        if ph.startswith('886'): ph = '0' + ph[3:]
+        if ph and ph not in e['phones']: e['phones'].append(ph)
     tk = re.sub(r'\s', '', val('tk')).upper()
     if tk and tk not in e['tickets']: e['tickets'].append(tk)
+# 同名同桌、自己沒有手機／票號的座位：用同組報名人的手機驗證（同一人幫其他人一起報名）
+grp = collections.defaultdict(list)
+for e in g: grp[(e['name'], e['table'])].append(e)
+for l in grp.values():
+    ph = [p for e in l for p in e['phones']]
+    for e in l:
+        if not (e['phones'] or e['tickets']) and ph:
+            e['phones'] = list(dict.fromkeys(ph)); print(f'沿用報名人手機：{e["name"]} 桌 {e["table"]}')
 def tnum(tb):
     m = re.match(r'^主\s*(\d+)$', tb)
     return int(m.group(1)) if m else (int(tb) if tb.isdigit() else 0)
@@ -67,4 +76,4 @@ for i, e in enumerate(g):
 json.dump(pub, open(out_json, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 with open(out_csv, 'w', encoding='utf-8-sig', newline='') as f:
     w = csv.writer(f); w.writerow(['編號', '姓名', '手機', '票號']); w.writerows(sec)
-print(f'{len(g)} 個座位 → {len(pub)} 位賓客；{sum(1 for o in pub if o.get("v") == 0)} 位沒有手機或票號（直接用姓名報到）')
+print(f'{len(g)} 個座位 → {len(pub)} 位賓客；{sum(1 for o in pub if o.get("v") == 0)} 位沒有手機或票號（需由工作人員出示報到 QR）')
