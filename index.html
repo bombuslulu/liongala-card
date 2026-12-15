@@ -618,7 +618,7 @@ document.addEventListener('click',e=>{
   if(b.hasAttribute('data-copyid')){navigator.clipboard?.writeText('@490ptyly').then(()=>toast('已複製，可在 LINE 搜尋 ID 加入好友'),()=>toast('請在 LINE 搜尋 ID：@490ptyly'))??toast('請在 LINE 搜尋 ID：@490ptyly')}
   if(b.hasAttribute('data-egg'))openEgg();
 });
-const NEED_CK={mates:'同桌人脈',match:'智能媒合',card:'我的介紹'};
+const NEED_CK={mates:'同桌人脈',match:'智能媒合',card:'我的資料卡'};
 function go(v){
   if(!me){$$('.nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===(v==='explore'?'explore':'home')));
     if(v==='explore'){refresh();renderAll();['home','mates','match','card'].forEach(k=>$('#v-'+k).hidden=true);$('#v-explore').hidden=false;$('#gate').hidden=true;$('#app').hidden=false;scrollTo(0,0);return}
