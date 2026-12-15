@@ -33,8 +33,10 @@ for name, en, co, offer, seek in GL:
     brand, _, title = co.rpartition('／') if '／' in co else (co, '', '')
     g['brand'] = brand[:80]; g['title'] = title[:60]
     off = [x for x in offer if '待本人' not in x][:14]; sk = seek[:14]
-    if off: g['offer'] = off
-    if sk: g['seek'] = sk
+    # 12/15 她決定：預先帶入的「可提供／正在找」只保留許妙渝Lulu，其他人由賓客自己填
+    if name == 'Lulu':
+        if off: g['offer'] = off
+        if sk: g['seek'] = sk
     done.append(g['id'])
 json.dump(G, open(GP, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print(f'帶入 {len(done)} 位；名單中找不到 {len(miss)} 位：', '、'.join(miss))
