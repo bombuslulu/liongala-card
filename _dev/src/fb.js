@@ -2,6 +2,10 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, signInWithCredential, signInWithEmailAndPassword, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, serverTimestamp, writeBatch, Timestamp, arrayUnion } from 'firebase/firestore';
+
+// 報到碼：工作人員產生，賓客掃 QR 或輸入即可報到（避開 0/O、1/I 等易混字）
+const JC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newJoinCode = () => 'J' + [...crypto.getRandomValues(new Uint8Array(5))].map(x => JC[x % JC.length]).join('');
 import config from './config.js';
 
 const app = initializeApp(config);
@@ -129,18 +133,28 @@ const FB = {
       if (onProgress) onProgress(Math.min(i + 120, rows.length), rows.length);
     }
   },
-  // 現場新增賓客（臨時報名）
+  // 現場新增賓客（臨時報名）：桌號由後台決定，賓客自己改不到；一定產生報到碼，回傳給工作人員出示 QR
   async addGuest(g) {
     const b = writeBatch(db);
-    const ph = String(g.ph || '').replace(/\D/g, ''), tk = nq(g.tk);
+    const ph = String(g.ph || '').replace(/\D/g, ''), tk = nq(g.tk), join = newJoinCode();
     const card = {}; for (const k of CARD_KEYS) if (g[k] !== undefined) card[k] = g[k];
-    Object.assign(card, { t: +g.t || 0, main: !!g.main, added: true });
+    Object.assign(card, { t: +g.t || 0, main: !!g.main, added: true, v: 1 });
     b.set(doc(db, 'dir', shardOf(g.id)), { [g.id]: card, last: g.id, at: serverTimestamp() }, { merge: true });
-    const codes = [...new Set([ph, ph.slice(-4), tk].filter(Boolean))];
-    b.set(doc(db, 'secrets', g.id), { codes, open: codes.length === 0 });
+    const codes = [...new Set([ph, ph.slice(-4), tk, join].filter(Boolean))];
+    b.set(doc(db, 'secrets', g.id), { codes, open: false, join });
     if (ph) b.set(doc(db, 'lookup', await lookupKey('p', ph)), { gids: arrayUnion(g.id) }, { merge: true });
     if (tk) b.set(doc(db, 'lookup', await lookupKey('t', tk)), { gids: arrayUnion(g.id) }, { merge: true });
     await b.commit();
+    return join;
+  },
+  // 任何賓客的報到碼（沒有就產生一組）：工作人員出示 QR，賓客掃了直接報到
+  async joinCode(gid) {
+    const ref = doc(db, 'secrets', gid), s = await getDoc(ref);
+    const d = s.exists() ? s.data() : {};
+    if (d.join && (d.codes || []).includes(d.join)) return d.join;
+    const join = newJoinCode();
+    await setDoc(ref, { codes: arrayUnion(join), join, open: d.open === true }, { merge: true });
+    return join;
   },
 };
 if (EMU) FB._t = { db, doc, setDoc, serverTimestamp, shardOf };
