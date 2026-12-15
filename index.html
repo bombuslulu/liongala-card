@@ -85,7 +85,7 @@ button.chip[aria-pressed=true]{background:var(--gold);color:#1a1440;border-color
 @keyframes barm{from{background-position:-40% 0,0 0}to{background-position:140% 0,0 0}}
 #scanRes{grid-column:1/-1;display:grid;gap:4px}
 .sr{display:grid;grid-template-columns:7.5em minmax(0,1fr);align-items:center;gap:8px;font-size:14px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.03);color:var(--mute)}
-.sr b{font-weight:500;overflow-wrap:anywhere}
+.sr b{font-weight:500;overflow-wrap:anywhere}.sr .ocrtx{min-height:36px;padding:4px 8px;font-size:15px}
 .sr.on{background:rgba(230,201,138,.12);color:var(--ink)}.sr.on span::before{content:"✓ ";color:var(--ok)}
 .filled{animation:fill 1.6s}@keyframes fill{0%{border-color:var(--pink);box-shadow:0 0 0 3px rgba(224,86,154,.35)}}
 .web{position:relative;aspect-ratio:1;max-height:620px;margin:6px auto 0;width:100%}
@@ -583,7 +583,7 @@ function renderCard(){
   tagBox('#f-offer',me.offer);tagBox('#f-seek',me.seek);
 }
 function renderSaves(){const l=G.filter(g=>saves.has(g.id));$('#saves').innerHTML=l.map(g=>person(g,{short:1})).join('')||'<p class="hint">在同桌或全場名錄按「☆ 收藏」，活動後可回顧並交換名片。</p>'}
-$('#cardForm').addEventListener('submit',e=>{e.preventDefault();
+$('#cardForm').addEventListener('submit',e=>{e.preventDefault();clearScan();
   const pick=el=>$$(el+' [aria-pressed=true]').map(b=>b.dataset.tag);
   Object.assign(me,{name:$('#f-name').value.trim()||me.name,brand:$('#f-brand').value.trim(),title:$('#f-title').value.trim(),ind:$('#f-ind').value===OTHER?($('#f-ind2').value.trim()||'其他'):$('#f-ind').value,bio:$('#f-bio').value.trim(),link:$('#f-link').value.trim(),ph:$('#f-ph').value.trim(),em:$('#f-em').value.trim(),pub:$('#f-pub').checked,offer:pick('#f-offer'),seek:pick('#f-seek')});
   const {name,brand,title,ind,bio,link,ph,em,pub,offer,seek}=me,card={name,brand,title,ind,bio,link,ph,em,pub,offer,seek};
@@ -699,14 +699,18 @@ async function runOCR(file,res,say){
   const txt=lines.map(l=>l.t).join(' ');const ind=IKW.find(([,re])=>re.test(txt));
   for(const [i,k] of Object.entries(as))applyField(k,lines[i].t);
   if(cl.mailText)applyField('email',cl.mailText);if(cl.phoneText)applyField('phone',cl.phoneText);
+  {const mi=lines.findIndex(l=>l.mail);if(cl.mailText&&mi>=0&&!as[mi])as[mi]='email';const pi=lines.findIndex(l=>cl.phoneText&&l.t.includes(cl.phoneText));if(pi>=0&&!as[pi])as[pi]='phone'}
   if(ind&&!$('#f-ind').dataset.touched)applyField('industry',ind[0]);
-  res.innerHTML=`<p class="k" style="margin:4px 0 2px">名片上讀到的文字（可改選要套用到哪一欄）</p>`+lines.map((l,i)=>`<div class="sr${as[i]?' on':''}"><select class="in ocrsel" data-line="${i}" aria-label="套用到哪一欄" style="min-height:36px;padding:4px 8px;font-size:14px">${OPT.map(([v,n])=>`<option value="${v}"${(as[i]||'')===v?' selected':''}>${n}</option>`).join('')}</select><b>${esc(l.t)}</b></div>`).join('');
+  res.innerHTML=`<p class="k" style="margin:4px 0 2px">名片上讀到的文字：可直接改字，並選要套用到哪一欄（選「不套用」就不會寫入）</p>`+lines.map((l,i)=>`<div class="sr${as[i]?' on':''}"><select class="in ocrsel" data-line="${i}" aria-label="套用到哪一欄" style="min-height:36px;padding:4px 8px;font-size:14px">${OPT.map(([v,n])=>`<option value="${v}"${(as[i]||'')===v?' selected':''}>${n}</option>`).join('')}</select><input class="in ocrtx" data-line="${i}" value="${esc(l.t)}" aria-label="修改這行文字"></div>`).join('');
+  res.querySelectorAll('.ocrtx').forEach(x=>x.addEventListener('input',()=>{const i=+x.dataset.line,old=lines[i].t,v=x.value.trim(),k=res.querySelector(`.ocrsel[data-line="${i}"]`).value;lines[i].t=v;
+    if(k==='bio'){const b=$('#f-bio');b.value=old&&b.value.includes(old)?b.value.replace(old,v):b.value}else if(k&&k!=='offer'){const el=$(FL[k][1]);if(el)el.value=v}}));
   res.querySelectorAll('.ocrsel').forEach(s=>s.addEventListener('change',()=>{const l=lines[+s.dataset.line].t,k=s.value;s.closest('.sr').classList.toggle('on',!!k);if(k==='bio'){const b=$('#f-bio');b.value=(b.value?b.value+' ':'')+l;applyField('bio',b.value)}else if(k)applyField(k,l)}));
 }
 
 document.querySelectorAll('label[for=scanIn],label[for=scanUp]').forEach(l=>l.addEventListener('click',()=>{getSampler().then(s=>{if(!s)getOCR().catch(()=>{})})}));
 $('#scanUp').addEventListener('change',e=>onScan(e));
 $('#scanIn').addEventListener('change',e=>onScan(e));
+function clearScan(){$('#scanBox').querySelectorAll('.scanimg,#scanRes,.bar').forEach(x=>x.remove());$('#scanMsg').textContent=''}
 async function onScan(e){
   const f=e.target.files[0];e.target.value='';if(!f)return;
   const msg=$('#scanMsg'),box=$('#scanBox');box.querySelectorAll('.scanimg,#scanRes,.bar').forEach(x=>x.remove());
@@ -717,7 +721,7 @@ async function onScan(e){
   const t0=Date.now(),tick=setInterval(()=>{if(wrap.classList.contains('busy'))msg.textContent=`AI 辨識中…（${Math.round((Date.now()-t0)/1000)} 秒）辨識到的欄位會即時填入下方`},1000);
   const done=(m)=>{clearInterval(tick);wrap.classList.remove('busy');bar.remove();msg.textContent=m};
   const sampler=await withTimeout(getSampler(),2500);
-  if(!sampler){try{await runOCR(f,res,m=>{msg.textContent=m});done('已辨識並帶入，請確認；下方每行文字都可以改選要套用的欄位。')}catch(err){console.warn(err);res.remove();done('這張照片讀不到文字，請靠近一點、讓名片填滿畫面並避免反光再拍一次。')}return}
+  if(!sampler){try{await runOCR(f,res,m=>{msg.textContent=m});done('已辨識並帶入上方欄位，請確認；文字可直接修改，沒有選欄位的行不會寫入。')}catch(err){console.warn(err);res.remove();done('這張照片讀不到文字，請靠近一點、讓名片填滿畫面並避免反光再拍一次。')}return}
   const got={};showFields(got);
   const parse=(text,final)=>{const lines=text.split('\n');if(!final)lines.pop();
     for(const ln of lines){const m=ln.match(/^\s*(name|brand|title|phone|email|industry|link|offer|bio)\s*[=:：]\s*(.*)$/i);if(!m)continue;const k=m[1].toLowerCase();if(got[k])continue;if(applyField(k,m[2]))got[k]=m[2].trim();showFields(got)}};
