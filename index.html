@@ -28,7 +28,7 @@ button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .hero{position:relative;max-width:1100px;margin:0 auto}
-.kv{position:relative;aspect-ratio:1570/873;background:url(kv.jpg?v=20261215d) center/cover;border-radius:0 0 22px 22px;overflow:hidden}
+.kv{position:relative;aspect-ratio:1570/873;background:url(kv.jpg?v=20261215f) center/cover;border-radius:0 0 22px 22px;overflow:hidden}
 .kv::after{content:"";position:absolute;inset:auto 0 0;height:35%;background:linear-gradient(transparent,var(--bg))}
 .lionhit{position:absolute;left:36%;top:8%;width:28%;height:66%;background:none;border:0;border-radius:40%;z-index:2;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 .lionhit.glow{animation:glow .6s ease-out}
@@ -87,7 +87,7 @@ button.chip[aria-pressed=true]{background:var(--gold);color:#1a1440;border-color
 @keyframes barm{from{background-position:-40% 0,0 0}to{background-position:140% 0,0 0}}
 #scanRes{grid-column:1/-1;display:grid;gap:4px}
 .sr{display:grid;grid-template-columns:7.5em minmax(0,1fr);align-items:center;gap:8px;font-size:14px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.03);color:var(--mute)}
-.sr b{font-weight:500;overflow-wrap:anywhere}
+.sr b{font-weight:500;overflow-wrap:anywhere}.sr .ocrtx{min-height:36px;padding:4px 8px;font-size:15px}
 .sr.on{background:rgba(230,201,138,.12);color:var(--ink)}.sr.on span::before{content:"✓ ";color:var(--ok)}
 .filled{animation:fill 1.6s}@keyframes fill{0%{border-color:var(--pink);box-shadow:0 0 0 3px rgba(224,86,154,.35)}}
 .web{position:relative;aspect-ratio:1;max-height:620px;margin:6px auto 0;width:100%}
@@ -194,14 +194,14 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
     <div class="card notice" id="note1" hidden></div>
     <form class="card" id="ckForm" autocomplete="off">
       <h2>賓客報到</h2>
-      <p class="lbl">輸入姓名關鍵字、手機或票號</p>
+      <p class="lbl">輸入你的姓名</p>
       <div class="row">
-        <input class="in" id="q" placeholder="例如：陳、Allen、0912345678" aria-label="姓名關鍵字、手機或票號">
+        <input class="in" id="q" placeholder="例如：陳小明、Allen" aria-label="姓名">
         <button class="btn" type="submit">查詢報到</button>
       </div>
       <div id="vf" hidden style="margin-top:12px">
-        <p class="lbl" id="vfl">為保護你的資料，請輸入報名手機的末四碼、票號，或工作人員給你的報到碼</p>
-        <div class="row"><input class="in" id="vq" placeholder="手機末四碼／票號／報到碼" inputmode="text" autocapitalize="characters" aria-labelledby="vfl" autocomplete="off"><button class="btn" type="button" id="vbtn">確認身分</button></div>
+        <p class="lbl" id="vfl">請輸入報名時填寫的完整手機號碼（例如 0912345678）</p>
+        <div class="row"><input class="in" id="vq" placeholder="0912345678" inputmode="tel" autocapitalize="characters" aria-labelledby="vfl" autocomplete="off"><button class="btn" type="button" id="vbtn">確認身分</button></div>
       </div>
       <div id="pick"></div>
       <p class="err" id="err" role="alert"></p>
@@ -377,7 +377,7 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
 <div class="toast" id="toast"></div>
 <div class="imgbox" id="imgbox" hidden role="dialog" aria-label="現場桌次原圖"><p>合翼廳 60 桌・可放大查看</p><button type="button" class="x" data-imgclose aria-label="關閉">✕</button><img alt="大直典華合翼廳 60 桌現場配置圖" data-src="seatmap.jpg"></div>
 
-<script src="fb.js?v=20261215d"></script>
+<script src="fb.js?v=20261215f"></script>
 <script>
 {
 const IND=['品牌消費','科技 AI','行銷顧問','內容創作','電商零售','餐飲食品','金融投資','教育知識','設計創意','企業服務'];
@@ -457,7 +457,7 @@ async function joinIn(id,claimP,syncP){
   $('#err').textContent=r==='other'?OTHER_MSG:'這個報到碼已失效，請洽現場報到處重新產生'}
 let pend=[];
 const OTHER_MSG='這個名字已在另一支手機完成報到。若那不是你，請到現場報到處，由工作人員協助轉移。';
-const VF_TXT='為保護你的資料，請輸入報名手機的末四碼、票號，或工作人員給你的報到碼';
+const VF_TXT='請輸入報名時填寫的完整手機號碼（例如 0912345678）';
 function askVerify(list,staff){pend=list;$('#vfl').textContent=staff?'這個名字沒有登記手機，請到現場報到處，由工作人員出示報到 QR 讓你掃描（或輸入工作人員給你的報到碼）':VF_TXT;$('#vf').hidden=false;$('#vq').value='';$('#err').textContent='';setTimeout(()=>$('#vq').focus(),50)}
 function showPick(list,code){
   const grp=[],seen=new Map();for(const g of list){const k=g.name+'|'+g.t+'|'+(g.main?1:0);if(seen.has(k))seen.get(k).n++;else{const o={g,n:1};seen.set(k,o);grp.push(o)}}
@@ -475,18 +475,8 @@ async function choose(g){
   $('#err').textContent='';askVerify(list);
 }
 $('#ckForm').addEventListener('submit',async e=>{e.preventDefault();const raw=$('#q').value.trim(),q=nq(raw);$('#vf').hidden=true;$('#pick').innerHTML='';pend=[];
-  if(!q){$('#err').textContent='請輸入姓名關鍵字、手機或票號';return}
-  const d=q.replace(/\D/g,'');
-  if(!DEMO&&d.length>=8&&d.length===q.length){
-    $('#err').textContent='查詢中…';let ids=[];
-    try{ids=await FB.lookup('p',d);if(!ids.length)ids=await FB.lookup('t',d)}catch(e){console.warn(e)}
-    let hits=ids.map(id=>G.find(x=>x.id===id)).filter(Boolean);
-    if(hits.length<ids.length){await refresh(true);hits=ids.map(id=>G.find(x=>x.id===id)).filter(Boolean)}
-    $('#err').textContent='';
-    if(hits.length===1){checkin(hits[0],d);return}
-    if(hits.length>1){showPick(hits,d);return}
-    $('#err').textContent='查不到這組號碼，可以改用姓名查詢';return;
-  }
+  if(!q){$('#err').textContent='請輸入你的姓名';return}
+  // 報到一律：先輸入姓名 → 點選自己 → 輸入完整手機號碼（不再用末四碼，也不能只打手機或票號直接報到）
   const k=raw.toLowerCase().replace(/\s+/g,'');
   const find=()=>G.filter(x=>x.name.toLowerCase().replace(/\s+/g,'').includes(k));
   let hits=find();
@@ -494,8 +484,9 @@ $('#ckForm').addEventListener('submit',async e=>{e.preventDefault();const raw=$(
   if(!hits.length){$('#err').textContent='查無符合的賓客'+(DEMO?'（示範可輸入：陳）':'');return}
   $('#err').textContent='';showPick(hits);
 });
-function verify(){const v=nq($('#vq').value);
-  if(!v){$('#err').textContent='請輸入手機末四碼、票號或報到碼';return}
+function verify(){let v=nq($('#vq').value);if(/^\+?886\d{9}$/.test(v))v='0'+v.replace(/^\+?886/,'');
+  if(!v){$('#err').textContent='請輸入完整手機號碼';return}
+  if(/^\d{1,7}$/.test(v)){$('#err').textContent='請輸入完整的手機號碼（10 碼），不是末四碼';return}
   (async()=>{$('#err').textContent='確認中…';let x;try{x=await claimAny(pend,v)}catch(e){$('#err').textContent='網路不穩，請再試一次';return}
     if(x.r==='ok'||x.r==='mine'){$('#err').textContent='';$('#vf').hidden=true;pend=[];enter(x.g);return}
     if(x.r==='other'){$('#err').textContent=ALL_TAKEN(pend.length);return}
@@ -607,7 +598,7 @@ function renderCard(){
   tagBox('#f-offer',me.offer);tagBox('#f-seek',me.seek);
 }
 function renderSaves(){const l=G.filter(g=>saves.has(g.id));$('#saves').innerHTML=l.map(g=>person(g,{short:1})).join('')||'<p class="hint">在同桌或全場名錄按「☆ 收藏」，活動後可回顧並交換名片。</p>'}
-$('#cardForm').addEventListener('submit',e=>{e.preventDefault();
+$('#cardForm').addEventListener('submit',e=>{e.preventDefault();clearScan();
   const pick=el=>$$(el+' [aria-pressed=true]').map(b=>b.dataset.tag);
   Object.assign(me,{name:$('#f-name').value.trim()||me.name,brand:$('#f-brand').value.trim(),title:$('#f-title').value.trim(),ind:$('#f-ind').value===OTHER?($('#f-ind2').value.trim()||'其他'):$('#f-ind').value,bio:$('#f-bio').value.trim(),link:$('#f-link').value.trim(),ph:$('#f-ph').value.trim(),em:$('#f-em').value.trim(),pub:$('#f-pub').checked,offer:pick('#f-offer'),seek:pick('#f-seek')});
   const {name,brand,title,ind,bio,link,ph,em,pub,offer,seek}=me,card={name,brand,title,ind,bio,link,ph,em,pub,offer,seek};
@@ -724,14 +715,18 @@ async function runOCR(file,res,say){
   const txt=lines.map(l=>l.t).join(' ');const ind=IKW.find(([,re])=>re.test(txt));
   for(const [i,k] of Object.entries(as))applyField(k,lines[i].t);
   if(cl.mailText)applyField('email',cl.mailText);if(cl.phoneText)applyField('phone',cl.phoneText);
+  {const mi=lines.findIndex(l=>l.mail);if(cl.mailText&&mi>=0&&!as[mi])as[mi]='email';const pi=lines.findIndex(l=>cl.phoneText&&l.t.includes(cl.phoneText));if(pi>=0&&!as[pi])as[pi]='phone'}
   if(ind&&!$('#f-ind').dataset.touched)applyField('industry',ind[0]);
-  res.innerHTML=`<p class="k" style="margin:4px 0 2px">名片上讀到的文字（可改選要套用到哪一欄）</p>`+lines.map((l,i)=>`<div class="sr${as[i]?' on':''}"><select class="in ocrsel" data-line="${i}" aria-label="套用到哪一欄" style="min-height:36px;padding:4px 8px;font-size:14px">${OPT.map(([v,n])=>`<option value="${v}"${(as[i]||'')===v?' selected':''}>${n}</option>`).join('')}</select><b>${esc(l.t)}</b></div>`).join('');
+  res.innerHTML=`<p class="k" style="margin:4px 0 2px">名片上讀到的文字：可直接改字，並選要套用到哪一欄（選「不套用」就不會寫入）</p>`+lines.map((l,i)=>`<div class="sr${as[i]?' on':''}"><select class="in ocrsel" data-line="${i}" aria-label="套用到哪一欄" style="min-height:36px;padding:4px 8px;font-size:14px">${OPT.map(([v,n])=>`<option value="${v}"${(as[i]||'')===v?' selected':''}>${n}</option>`).join('')}</select><input class="in ocrtx" data-line="${i}" value="${esc(l.t)}" aria-label="修改這行文字"></div>`).join('');
+  res.querySelectorAll('.ocrtx').forEach(x=>x.addEventListener('input',()=>{const i=+x.dataset.line,old=lines[i].t,v=x.value.trim(),k=res.querySelector(`.ocrsel[data-line="${i}"]`).value;lines[i].t=v;
+    if(k==='bio'){const b=$('#f-bio');b.value=old&&b.value.includes(old)?b.value.replace(old,v):b.value}else if(k&&k!=='offer'){const el=$(FL[k][1]);if(el)el.value=v}}));
   res.querySelectorAll('.ocrsel').forEach(s=>s.addEventListener('change',()=>{const l=lines[+s.dataset.line].t,k=s.value;s.closest('.sr').classList.toggle('on',!!k);if(k==='bio'){const b=$('#f-bio');b.value=(b.value?b.value+' ':'')+l;applyField('bio',b.value)}else if(k)applyField(k,l)}));
 }
 
 document.querySelectorAll('label[for=scanIn],label[for=scanUp]').forEach(l=>l.addEventListener('click',()=>{getSampler().then(s=>{if(!s)getOCR().catch(()=>{})})}));
 $('#scanUp').addEventListener('change',e=>onScan(e));
 $('#scanIn').addEventListener('change',e=>onScan(e));
+function clearScan(){$('#scanBox').querySelectorAll('.scanimg,#scanRes,.bar').forEach(x=>x.remove());$('#scanMsg').textContent=''}
 async function onScan(e){
   const f=e.target.files[0];e.target.value='';if(!f)return;
   const msg=$('#scanMsg'),box=$('#scanBox');box.querySelectorAll('.scanimg,#scanRes,.bar').forEach(x=>x.remove());
@@ -742,7 +737,7 @@ async function onScan(e){
   const t0=Date.now(),tick=setInterval(()=>{if(wrap.classList.contains('busy'))msg.textContent=`AI 辨識中…（${Math.round((Date.now()-t0)/1000)} 秒）辨識到的欄位會即時填入下方`},1000);
   const done=(m)=>{clearInterval(tick);wrap.classList.remove('busy');bar.remove();msg.textContent=m};
   const sampler=await withTimeout(getSampler(),2500);
-  if(!sampler){try{await runOCR(f,res,m=>{msg.textContent=m});done('已辨識並帶入，請確認；下方每行文字都可以改選要套用的欄位。')}catch(err){console.warn(err);res.remove();done('這張照片讀不到文字，請靠近一點、讓名片填滿畫面並避免反光再拍一次。')}return}
+  if(!sampler){try{await runOCR(f,res,m=>{msg.textContent=m});done('已辨識並帶入上方欄位，請確認；文字可直接修改，沒有選欄位的行不會寫入。')}catch(err){console.warn(err);res.remove();done('這張照片讀不到文字，請靠近一點、讓名片填滿畫面並避免反光再拍一次。')}return}
   const got={};showFields(got);
   const parse=(text,final)=>{const lines=text.split('\n');if(!final)lines.pop();
     for(const ln of lines){const m=ln.match(/^\s*(name|brand|title|phone|email|industry|link|offer|bio)\s*[=:：]\s*(.*)$/i);if(!m)continue;const k=m[1].toLowerCase();if(got[k])continue;if(applyField(k,m[2]))got[k]=m[2].trim();showFields(got)}};

@@ -57,7 +57,7 @@ input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;bord
       <form id="add" class="f">
         <div><label>姓名＊</label><input name="name" required maxlength="40"></div>
         <div><label>桌號＊（例如 12、主1）</label><input name="t" required placeholder="12 或 主1"></div>
-        <div><label>手機（選填）</label><input name="ph" inputmode="tel"></div>
+        <div><label>手機（必填）</label><input name="ph" inputmode="tel" required pattern="[0-9+\-\s]{8,}" title="請輸入完整手機號碼"></div>
         <div><label>票券編號（選填）</label><input name="tk"></div>
         <div><label>Email（選填）</label><input name="em" type="email"></div>
         <div><label>公司／品牌（選填）</label><input name="brand"></div>
@@ -84,8 +84,8 @@ input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;bord
     </div>
   </div>
 </main>
-<script src="fb.js?v=20261215d"></script>
-<script src="qr.js?v=20261215d"></script>
+<script src="fb.js?v=20261215f"></script>
+<script src="qr.js?v=20261215f"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -161,6 +161,7 @@ function qrHTML(id,code,g){
 $('#add').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),g=Object.fromEntries([...f].map(([k,v])=>[k,String(v).trim()]));
   Object.assign(g,parseT(g.t));
   if(!g.t){$('#amsg').textContent='請填寫桌號，例如 12 或 主1';return}
+  if(String(g.ph||'').replace(/\D/g,'').length<8){$('#amsg').textContent='請填寫賓客的完整手機號碼';return}
   g.id='W'+Date.now().toString(36).toUpperCase();g.pub=true;g.offer=[];g.seek=[];g.ind='企業服務';
   const btn=e.submitter;if(btn)btn.disabled=true;$('#amsg').textContent='新增中…';
   try{const code=await FB.addGuest(g);$('#amsg').textContent=`已新增 ${g.name}（${tbl(g)}）`;$('#aqr').innerHTML='<div>'+qrHTML(g.id,code,g)+'</div>';e.target.reset();load()}
