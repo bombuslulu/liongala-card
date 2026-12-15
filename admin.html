@@ -105,7 +105,8 @@ function draw(){
   const q=$('#q').value.trim().toLowerCase();
   $('#nAll').textContent=base.length;$('#nBound').textContent=claims.size;
   $('#nEdit').textContent=[...cards.values()].filter(c=>c.uid).length;$('#nHide').textContent=[...cards.values()].filter(c=>c.removed).length;
-  const rows=base.map(b=>{const c=cards.get(b.id)||{};return{...b,...c,id:b.id}}).filter(g=>!q||[g.id,g.name,g.brand,g.t,g.main?'主'+g.t:''].join(' ').toLowerCase().includes(q));
+  const nameOK=c=>!!(c.added||c.nameAdm||c.t!==undefined);
+  const rows=base.map(b=>{const c=cards.get(b.id)||{};return{...b,...c,id:b.id,name:nameOK(c)&&c.name?c.name:b.name}}).filter(g=>!q||[g.id,g.name,g.brand,g.t,g.main?'主'+g.t:''].join(' ').toLowerCase().includes(q));
   const show=rows.slice(0,100);
   $('#list').innerHTML=`<p class="hint">符合 ${rows.length} 位${rows.length>100?'，先顯示前 100 位，請用搜尋縮小範圍':''}</p>`+show.map(g=>{
     const k=claims.get(g.id),c=cards.get(g.id);
@@ -124,7 +125,7 @@ document.addEventListener('click',async e=>{
   if(b.dataset.qrclose){b.closest('.qrrow,#aqr>div').remove();return}
   if(b.dataset.copy){try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='已複製'}catch(e){prompt('複製這個連結',b.dataset.copy)}return}
   if(b.dataset.esave){const id=b.dataset.esave,f=b.closest('.ed');const v=n=>f.querySelector(`[name=${n}]`).value.trim();
-    const d={name:v('name')||'未命名',...parseT(v('t')),brand:v('brand'),title:v('title')};
+    const d={nameAdm:true,name:v('name')||'未命名',...parseT(v('t')),brand:v('brand'),title:v('title')};
     b.disabled=true;try{await FB.adminSaveCard(id,d);cards.set(id,{...(cards.get(id)||{}),...d});draw()}catch(err){alertMsg('儲存失敗：'+err.message);b.disabled=false}return}
   if(b.dataset.ecancel){draw();return}
   const id=b.dataset.unbind||b.dataset.hide||b.dataset.restore;if(!id)return;
@@ -137,7 +138,7 @@ document.addEventListener('click',async e=>{
     draw();
   }catch(err){alertMsg('操作失敗：'+err.message);b.disabled=false}
 });
-function openEdit(id,btn){const b=base.find(x=>x.id===id)||{},c=cards.get(id)||{},g={...b,...c};const row=btn.closest('.g');
+function openEdit(id,btn){const b=base.find(x=>x.id===id)||{},c=cards.get(id)||{},g={...b,...c,name:(c.added||c.nameAdm||c.t!==undefined)&&c.name?c.name:b.name};const row=btn.closest('.g');
   const tv=g.t?(g.main?'主'+g.t:String(g.t)):'';
   row.insertAdjacentHTML('afterend',`<div class="ed f" style="padding:10px 0 14px;border-top:1px dashed #2d2963">
     <div><label>姓名</label><input name="name" value="${esc(g.name)}" maxlength="40"></div>
