@@ -41,7 +41,7 @@ if os.path.exists(_xp):
         g.append(dict(name=r['姓名'].strip(), table=r['桌號'].replace(' ', ''), n=1, phones=[ph] if ph else [], tickets=[]))
 # 同名同桌、自己沒有手機／票號的座位：用同組報名人的手機驗證（同一人幫其他人一起報名）
 grp = collections.defaultdict(list)
-for e in g: grp[(e['name'], e['table'])].append(e)
+for e in g: grp[(re.sub(r'團隊$', '', e['name']).strip(), e['table'])].append(e)  # 「王小明團隊」與「王小明」同桌視為同一組
 for l in grp.values():
     ph = [p for e in l for p in e['phones']]
     for e in l:
