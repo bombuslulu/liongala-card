@@ -189,14 +189,14 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
     <div class="card notice" id="note1" hidden></div>
     <form class="card" id="ckForm" autocomplete="off">
       <h2>賓客報到</h2>
-      <p class="lbl">輸入姓名關鍵字、手機或票號</p>
+      <p class="lbl">輸入你的姓名</p>
       <div class="row">
-        <input class="in" id="q" placeholder="例如：陳、Allen、0912345678" aria-label="姓名關鍵字、手機或票號">
+        <input class="in" id="q" placeholder="例如：陳小明、Allen" aria-label="姓名">
         <button class="btn" type="submit">查詢報到</button>
       </div>
       <div id="vf" hidden style="margin-top:12px">
-        <p class="lbl" id="vfl">為保護你的資料，請輸入報名手機的末四碼、票號，或工作人員給你的報到碼</p>
-        <div class="row"><input class="in" id="vq" placeholder="手機末四碼／票號／報到碼" inputmode="text" autocapitalize="characters" aria-labelledby="vfl" autocomplete="off"><button class="btn" type="button" id="vbtn">確認身分</button></div>
+        <p class="lbl" id="vfl">請輸入報名手機的末四碼</p>
+        <div class="row"><input class="in" id="vq" placeholder="手機末四碼" inputmode="text" autocapitalize="characters" aria-labelledby="vfl" autocomplete="off"><button class="btn" type="button" id="vbtn">確認身分</button></div>
       </div>
       <div id="pick"></div>
       <p class="err" id="err" role="alert"></p>
@@ -372,7 +372,7 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
 <div class="toast" id="toast"></div>
 <div class="imgbox" id="imgbox" hidden role="dialog" aria-label="現場桌次原圖"><p>合翼廳 60 桌・可放大查看</p><button type="button" class="x" data-imgclose aria-label="關閉">✕</button><img alt="大直典華合翼廳 60 桌現場配置圖" data-src="seatmap.jpg"></div>
 
-<script src="fb.js?v=20261215c"></script>
+<script src="fb.js?v=20261215d"></script>
 <script>
 {
 const IND=['品牌消費','科技 AI','行銷顧問','內容創作','電商零售','餐飲食品','金融投資','教育知識','設計創意','企業服務'];
@@ -453,7 +453,7 @@ async function joinIn(id,code){
   $('#err').textContent=x.r==='other'?OTHER_MSG:'這個報到碼已失效，請洽現場報到處重新產生';return true}
 let pend=[];
 const OTHER_MSG='這個名字已在另一支手機完成報到。若那不是你，請到現場報到處，由工作人員協助轉移。';
-const VF_TXT='為保護你的資料，請輸入報名手機的末四碼、票號，或工作人員給你的報到碼';
+const VF_TXT='請輸入報名手機的末四碼';
 function askVerify(list,staff){pend=list;$('#vfl').textContent=staff?'這個名字沒有登記手機，請到現場報到處，由工作人員出示報到 QR 讓你掃描（或輸入工作人員給你的報到碼）':VF_TXT;$('#vf').hidden=false;$('#vq').value='';$('#err').textContent='';setTimeout(()=>$('#vq').focus(),50)}
 function showPick(list,code){
   const grp=[],seen=new Map();for(const g of list){const k=g.name+'|'+g.t+'|'+(g.main?1:0);if(seen.has(k))seen.get(k).n++;else{const o={g,n:1};seen.set(k,o);grp.push(o)}}
@@ -471,18 +471,8 @@ async function choose(g){
   $('#err').textContent='';askVerify(list);
 }
 $('#ckForm').addEventListener('submit',async e=>{e.preventDefault();const raw=$('#q').value.trim(),q=nq(raw);$('#vf').hidden=true;$('#pick').innerHTML='';pend=[];
-  if(!q){$('#err').textContent='請輸入姓名關鍵字、手機或票號';return}
-  const d=q.replace(/\D/g,'');
-  if(!DEMO&&d.length>=8&&d.length===q.length){
-    $('#err').textContent='查詢中…';let ids=[];
-    try{ids=await FB.lookup('p',d);if(!ids.length)ids=await FB.lookup('t',d)}catch(e){console.warn(e)}
-    let hits=ids.map(id=>G.find(x=>x.id===id)).filter(Boolean);
-    if(hits.length<ids.length){await refresh(true);hits=ids.map(id=>G.find(x=>x.id===id)).filter(Boolean)}
-    $('#err').textContent='';
-    if(hits.length===1){checkin(hits[0],d);return}
-    if(hits.length>1){showPick(hits,d);return}
-    $('#err').textContent='查不到這組號碼，可以改用姓名查詢';return;
-  }
+  if(!q){$('#err').textContent='請輸入你的姓名';return}
+  // 報到一律：先輸入姓名 → 點選自己 → 輸入手機末四碼（不再用手機全號或票號直接報到）
   const k=raw.toLowerCase().replace(/\s+/g,'');
   const find=()=>G.filter(x=>x.name.toLowerCase().replace(/\s+/g,'').includes(k));
   let hits=find();
@@ -491,7 +481,7 @@ $('#ckForm').addEventListener('submit',async e=>{e.preventDefault();const raw=$(
   $('#err').textContent='';showPick(hits);
 });
 function verify(){const v=nq($('#vq').value);
-  if(!v){$('#err').textContent='請輸入手機末四碼、票號或報到碼';return}
+  if(!v){$('#err').textContent='請輸入手機末四碼';return}
   (async()=>{$('#err').textContent='確認中…';let x;try{x=await claimAny(pend,v)}catch(e){$('#err').textContent='網路不穩，請再試一次';return}
     if(x.r==='ok'||x.r==='mine'){$('#err').textContent='';$('#vf').hidden=true;pend=[];enter(x.g);return}
     if(x.r==='other'){$('#err').textContent=ALL_TAKEN(pend.length);return}

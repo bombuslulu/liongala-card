@@ -9,6 +9,10 @@ import openpyxl
 src, out_json, out_csv = sys.argv[1:4]
 old_json = sys.argv[4] if len(sys.argv) > 4 else None
 RENAME = {('小湘', '4'): '鍾湘儒'}  # 她指定的改名：(名單姓名, 桌號) → 正式姓名
+# 她另外指定的手機：放在名單 xlsx 同一個資料夾的「補充手機.csv」（欄位：姓名,桌號,手機），不進公開 repo
+import os
+_ap = os.path.join(os.path.dirname(os.path.abspath(src)), '補充手機.csv')
+ADD_PHONE = {(r['姓名'].strip(), r['桌號'].replace(' ', '')): r['手機'] for r in csv.DictReader(open(_ap, encoding='utf-8-sig'))} if os.path.exists(_ap) else {}
 ws = openpyxl.load_workbook(src, read_only=True, data_only=True).worksheets[0]
 rows = list(ws.iter_rows(values_only=True))
 head = [str(h or '').strip() for h in rows[0]]
@@ -20,14 +24,21 @@ for r in rows[1:]:
     val = lambda k: '' if ci[k] is None or r[ci[k]] is None else str(r[ci[k]]).strip()
     name, table = val('name'), val('t').replace(' ', '')
     if not name: continue
+    extra = ADD_PHONE.get((name, table), '')
     name = RENAME.get((name, table), name)
     e = dict(name=name, table=table, n=1, phones=[], tickets=[]); g.append(e)
-    for k in ('ph', 'rp'):  # 本人手機、報名人手機（幫別人報名的人）都可驗證
-        ph = re.sub(r'\D', '', val(k))
+    for k in ('ph', 'rp', 'add'):  # 本人手機、報名人手機（幫別人報名的人）、她另外指定的手機都可驗證
+        ph = re.sub(r'\D', '', extra if k == 'add' else val(k))
         if ph.startswith('886'): ph = '0' + ph[3:]
         if ph and ph not in e['phones']: e['phones'].append(ph)
     tk = re.sub(r'\s', '', val('tk')).upper()
     if tk and tk not in e['tickets']: e['tickets'].append(tk)
+# 名單外另外加的賓客（例如測試帳號）：名單旁的「加入賓客.csv」（欄位：姓名,桌號,手機），不進公開 repo
+_xp = os.path.join(os.path.dirname(os.path.abspath(src)), '加入賓客.csv')
+if os.path.exists(_xp):
+    for r in csv.DictReader(open(_xp, encoding='utf-8-sig')):
+        ph = re.sub(r'\D', '', r.get('手機') or '')
+        g.append(dict(name=r['姓名'].strip(), table=r['桌號'].replace(' ', ''), n=1, phones=[ph] if ph else [], tickets=[]))
 # 同名同桌、自己沒有手機／票號的座位：用同組報名人的手機驗證（同一人幫其他人一起報名）
 grp = collections.defaultdict(list)
 for e in g: grp[(e['name'], e['table'])].append(e)
