@@ -39,6 +39,10 @@ button{cursor:pointer}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin:18px 0;backdrop-filter:blur(8px)}
 .card h2{font-size:22px;color:var(--gold2);margin-bottom:10px}
 .lbl{font-size:13px;color:var(--mute);margin:0 0 4px}
+.lbl:has(.hid){display:flex;justify-content:space-between;align-items:center;gap:8px}.hid{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--mute);cursor:pointer;white-space:nowrap}.hid input{width:18px;height:18px;margin:0}
+.in.private{opacity:.6;border-style:dashed}
+.cf{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr) auto auto;gap:6px;align-items:center;margin-top:6px}.cf .in{min-height:40px;padding:6px 10px;font-size:15px}.cf .x{background:none;border:0;color:var(--mute);font-size:18px;min-width:32px;min-height:40px}
+.p .cx{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;color:var(--mute)}.p .cx b{font-weight:500;color:var(--ink)}
 .in{width:100%;min-height:48px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(8,11,38,.7);font-size:16px}
 textarea.in{min-height:80px;resize:vertical}
 .btn{min-height:48px;padding:10px 20px;border-radius:999px;border:0;background:linear-gradient(180deg,#f3dfa9,#c9a55c);color:#1a1440;font-weight:700;font-size:16px}
@@ -84,6 +88,13 @@ button.chip[aria-pressed=true]{background:var(--gold);color:#1a1440;border-color
 .bar{grid-column:1/-1;height:4px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent) 0 0/40% 100% no-repeat,rgba(255,255,255,.08);animation:barm 1.2s linear infinite}
 @keyframes barm{from{background-position:-40% 0,0 0}to{background-position:140% 0,0 0}}
 #scanRes{grid-column:1/-1;display:grid;gap:4px}
+.cam{position:fixed;inset:0;z-index:90;background:#000;display:flex;flex-direction:column}.cam[hidden]{display:none}
+.cam video{flex:1;min-height:0;width:100%;object-fit:cover;background:#000}
+.cam .frame{position:absolute;left:6%;right:6%;top:50%;aspect-ratio:1.75;transform:translateY(-60%);border:2px solid rgba(230,201,138,.9);border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.35);pointer-events:none}
+.cam .tip{position:absolute;top:max(16px,env(safe-area-inset-top));left:0;right:0;text-align:center;color:#fff;font-size:15px;text-shadow:0 1px 4px #000}
+.cam .ctl{display:flex;align-items:center;justify-content:space-around;padding:18px 16px calc(18px + env(safe-area-inset-bottom));background:#000}
+.cam .shut{width:74px;height:74px;border-radius:50%;border:5px solid #fff;background:var(--gold2);padding:0}
+.cam .cx{background:none;border:0;color:#fff;font-size:16px;min-width:72px;min-height:44px}
 .sr{display:grid;grid-template-columns:7.5em minmax(0,1fr);align-items:center;gap:8px;font-size:14px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.03);color:var(--mute)}
 .sr b{font-weight:500;overflow-wrap:anywhere}.sr .ocrtx{min-height:36px;padding:4px 8px;font-size:15px}
 .sr.on{background:rgba(230,201,138,.12);color:var(--ink)}.sr.on span::before{content:"✓ ";color:var(--ok)}
@@ -300,21 +311,23 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
         <div class="tlock" id="f-tbl" aria-live="polite"></div>
         <p class="hint" style="margin:-4px 0 10px">沒有名片也沒關係，直接填寫就好。填好「我能提供」和「我正在尋找」，智能媒合就會幫你推薦合作對象。</p>
         <div class="scan" id="scanBox"><div class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3"/><rect x="7" y="8" width="10" height="8" rx="1"/></svg></div>
-          <div><b>有紙本名片？掃描自動帶入</b><p>拍照或上傳名片，系統會讀出名片文字，自動填好姓名、品牌、職稱、手機、Email 與網址。</p>
-          <div style="display:flex;flex-wrap:wrap;gap:8px"><label class="btn sm" style="display:inline-flex;align-items:center" for="scanIn">📷 拍照名片</label><label class="btn sm ghost" style="display:inline-flex;align-items:center" for="scanUp">🖼 上傳名片照片</label></div><input type="file" id="scanIn" accept="image/*" capture="environment" hidden><input type="file" id="scanUp" accept="image/*" hidden>
+          <div><b>有紙本名片？掃描自動帶入</b><p>拍照或上傳名片，系統會讀出名片文字，自動填好公司／品牌、職稱、手機、Email 與網址。</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn sm" style="display:inline-flex;align-items:center" id="camBtn">📷 拍照名片</button><label class="btn sm ghost" style="display:inline-flex;align-items:center" for="scanUp">🖼 上傳名片照片</label></div><input type="file" id="scanIn" accept="image/*" capture="environment" hidden>
+<div class="cam" id="cam" hidden role="dialog" aria-label="拍攝名片"><video id="camV" playsinline muted autoplay></video><div class="frame"></div><p class="tip">把名片放進框內，按下快門</p><div class="ctl"><button type="button" class="cx" id="camX">取消</button><button type="button" class="shut" id="camS" aria-label="拍照"></button><button type="button" class="cx" id="camU">改用相簿</button></div></div><input type="file" id="scanUp" accept="image/*" hidden>
           <p class="hint" id="scanMsg" role="status" style="margin:8px 0 0"></p></div></div>
-        <p class="lbl">姓名</p><input class="in" id="f-name">
-        <p class="lbl" style="margin-top:10px">公司／品牌</p><input class="in" id="f-brand">
-        <p class="lbl" style="margin-top:10px">職稱／身分</p><input class="in" id="f-title">
-        <p class="lbl" style="margin-top:10px">手機號碼</p><input class="in" id="f-ph" type="tel" inputmode="tel" autocomplete="tel" placeholder="例如：0912-345-678">
-        <p class="lbl" style="margin-top:10px">Email</p><input class="in" id="f-em" type="email" inputmode="email" autocomplete="email" placeholder="例如：name@company.com">
+        <p class="lbl">姓名</p><input class="in" id="f-name" readonly aria-readonly="true" style="opacity:.75"><p class="hint" style="margin:4px 0 0">姓名依報到名單顯示，不會被名片內容取代；如需更正請洽現場服務台。</p>
+        <p class="lbl" style="margin-top:10px"><span>公司／品牌</span><label class="hid"><input type="checkbox" data-hide="brand"> 不顯示</label></p><input class="in" id="f-brand">
+        <p class="lbl" style="margin-top:10px"><span>職稱／身分</span><label class="hid"><input type="checkbox" data-hide="title"> 不顯示</label></p><input class="in" id="f-title">
+        <p class="lbl" style="margin-top:10px"><span>手機號碼</span><label class="hid"><input type="checkbox" data-hide="ph"> 不顯示</label></p><input class="in" id="f-ph" type="tel" inputmode="tel" autocomplete="tel" placeholder="例如：0912-345-678">
+        <p class="lbl" style="margin-top:10px"><span>Email</span><label class="hid"><input type="checkbox" data-hide="em"> 不顯示</label></p><input class="in" id="f-em" type="email" inputmode="email" autocomplete="email" placeholder="例如：name@company.com">
         <p class="lbl" style="margin-top:10px">所屬產業</p><select class="in" id="f-ind"></select>
         <input class="in" id="f-ind2" placeholder="請輸入你的產業，例如：醫療美學、建築營造" maxlength="12" aria-label="自行填寫產業" style="margin-top:8px" hidden>
-        <p class="lbl" style="margin-top:10px">一句話介紹</p><textarea class="in" id="f-bio"></textarea>
+        <p class="lbl" style="margin-top:10px"><span>一句話介紹</span><label class="hid"><input type="checkbox" data-hide="bio"> 不顯示</label></p><textarea class="in" id="f-bio"></textarea>
         <p class="lbl" style="margin-top:14px">我能提供（點選標籤）</p><div class="chips" id="f-offer"></div>
         <p class="lbl" style="margin-top:10px">我正在尋找</p><div class="chips" id="f-seek"></div>
-        <p class="lbl" style="margin-top:10px">官網／IG／LinkedIn（選填，雙方同意後才交換）</p><input class="in" id="f-link">
-        <label class="row" style="margin-top:12px;font-size:15px"><input type="checkbox" id="f-pub" style="width:22px;height:22px"> 同意公開於同桌與全場名錄</label>
+        <p class="lbl" style="margin-top:10px"><span>官網／IG／LinkedIn（選填，雙方同意後才交換）</span><label class="hid"><input type="checkbox" data-hide="link"> 不顯示</label></p><input class="in" id="f-link">
+        <p class="lbl" style="margin-top:10px">自訂欄位（例如 LINE ID、粉專、公司電話）</p><div id="f-cust"></div><button type="button" class="btn sm ghost" id="addCust" style="margin-top:6px">＋ 新增自訂欄位</button>
+        <label class="row" style="margin-top:12px;font-size:15px"><input type="checkbox" id="f-pub" style="width:22px;height:22px"> 同意公開於同桌與全場名錄</label><p class="hint" style="margin:4px 0 0">勾「不顯示」的欄位只存在這支手機，其他賓客看不到，也不會上傳。</p>
         <div class="row" style="margin-top:14px"><button class="btn" type="submit">儲存我的資料卡</button><span class="hint" id="saved" style="margin:0"></span></div>
       </form>
       <div class="card"><h2>已收藏的人脈</h2><div id="saves"></div></div>
@@ -505,9 +518,11 @@ const nz=(r,i)=>({n:+r.n||1,v:r.v===undefined?1:+r.v,id:String(r.id||'g'+(i+1)),
 G=G.map(nz);
 let BASE=G.map(g=>({...g,offer:[...g.offer],seek:[...g.seek]})),lastSync=0,syncing=false;
 const CK=['name','brand','title','ind','bio','link','ph','em','pub','offer','seek','t','main','n'];
+// 姓名只認報到名單與後台修改（後台存檔會帶 nameAdm 或桌號 t）；賓客自己存的 name 一律不採用
+const nameOK=c=>!!(c.added||c.nameAdm||c.t!==undefined);
 function applyCards(list){
   const m=new Map(list.map(c=>[c.id,c]));
-  const out=[];for(const b of BASE){const c=m.get(b.id);if(c&&c.removed)continue;const g={...b};if(c)for(const k of CK)if(c[k]!==undefined)g[k]=c[k];out.push(nz(g))}
+  const out=[];for(const b of BASE){const c=m.get(b.id);if(c&&c.removed)continue;const g={...b};if(c)for(const k of CK)if(c[k]!==undefined&&(k!=='name'||nameOK(c)))g[k]=c[k];out.push(nz(g))}
   for(const c of list)if(c.added&&!c.removed&&!BASE.some(b=>b.id===c.id))out.push(nz(c));
   G=out;
 }
@@ -531,7 +546,7 @@ function person(g,opt={}){
   const fit=opt.fit?`<div class="fit">合作契合點：${opt.fit}</div>`:'';
   return `<div class="p"><h3><span>${esc(g.name)}</span><button class="star" data-save="${g.id}" aria-pressed="${saves.has(g.id)}">${saves.has(g.id)?'★ 已收藏':'☆ 收藏'}</button></h3>
   <div class="sub">${[[g.brand,g.title].filter(Boolean).map(esc).join('｜'),esc(g.ind),tlabel(g)+(g.n>1?`（${g.n} 位）`:'')].filter(Boolean).join('・')}</div>${contact(g)}
-  ${opt.short||!g.bio?'':`<div style="font-size:15px">${esc(g.bio)}</div>`}
+  ${(()=>{const sb=splitBio(g.bio);return (sb.cust.length?`<div class="cx">${sb.cust.map(c=>`<span>${esc(c.k)}：<b>${esc(c.v)}</b></span>`).join('')}</div>`:'')+(opt.short||!sb.text?'':`<div style="font-size:15px">${esc(sb.text)}</div>`)})()}
   ${g.offer.length?`<div class="k">能提供</div><div class="chips">${g.offer.map(x=>`<span class="chip g">${esc(x)}</span>`).join('')}</div>`:''}
   ${opt.short||!g.seek.length?'':`<div class="k">正在尋找</div><div class="chips">${g.seek.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>`}${fit}</div>`;
 }
@@ -579,6 +594,19 @@ function addTag(el){const box=$(el),inp=box.querySelector('.addtag input'),v=inp
   if(ex)ex.setAttribute('aria-pressed','true');else{const b=document.createElement('button');b.type='button';b.className='chip';b.dataset.tag=v;b.setAttribute('aria-pressed','true');b.textContent=v;box.querySelector('.addtag').before(b)}
   inp.value='';inp.focus()}
 function renderTblLock(){$('#f-tbl').innerHTML=`<span><small>您的桌號（由主辦單位安排）</small><br><b>${esc(tlabel(me))}</b></span><small>🔒 無法自行修改</small>`}
+const PRIV=['brand','title','ph','em','bio','link'],PEL={brand:'#f-brand',title:'#f-title',ph:'#f-ph',em:'#f-em',bio:'#f-bio',link:'#f-link'};
+const privGet=()=>me?ls.get('priv_'+me.id,{}):{};
+function privUI(){for(const k of PRIV){const on=$(`[data-hide="${k}"]`).checked;$(PEL[k]).classList.toggle('private',on)}}
+document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('[data-hide]'))privUI()});
+const CSEP='\n§';
+const splitBio=b=>{const [t,...r]=String(b||'').split(CSEP);return{text:t.trim(),cust:r.map(x=>{const i=x.indexOf('：');return i>0?{k:x.slice(0,i).trim(),v:x.slice(i+1).trim()}:null}).filter(c=>c&&c.k&&c.v)}};
+const joinBio=(t,cs)=>[t,...cs.filter(c=>c.k&&c.v).map(c=>c.k.replace(/[：\n§]/g,' ').slice(0,12)+'：'+c.v.replace(/[\n§]/g,' ').slice(0,60))].join(CSEP).replace(/^\n§/,CSEP);
+function custRow(c={},hide=false,line){const d=document.createElement('div');d.className='cf';if(line!==undefined)d.dataset.line=line;
+  d.innerHTML=`<input class="in" data-ck maxlength="12" placeholder="名稱，如 LINE ID" value="${esc(c.k||'')}"><input class="in${hide?' private':''}" data-cv maxlength="60" placeholder="內容" value="${esc(c.v||'')}"><label class="hid"><input type="checkbox" data-chide${hide?' checked':''}> 不顯示</label><button type="button" class="x" data-cdel aria-label="刪除">×</button>`;
+  $('#f-cust').appendChild(d);return d}
+$('#addCust').addEventListener('click',()=>custRow().querySelector('[data-ck]').focus());
+document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-cdel]');if(x)x.closest('.cf').remove()});
+document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('[data-chide]'))e.target.closest('.cf').querySelector('[data-cv]').classList.toggle('private',e.target.checked)});
 function renderCard(){
   renderTblLock();
   $('#f-name').value=me.name;$('#f-brand').value=me.brand;$('#f-title').value=me.title;$('#f-bio').value=me.bio;$('#f-link').value=me.link||'';$('#f-ph').value=me.ph||'';$('#f-em').value=me.em||'';$('#f-pub').checked=me.pub;
@@ -586,12 +614,19 @@ function renderCard(){
   $('#f-ind').innerHTML=IND.map(i=>`<option${i===me.ind?' selected':''}>${i}</option>`).join('')+`<option value="${OTHER}"${cu?' selected':''}>其他（自行填寫）</option>`;
   $('#f-ind2').hidden=!cu;$('#f-ind2').value=cu?me.ind:'';
   tagBox('#f-offer',me.offer);tagBox('#f-seek',me.seek);
+  {const pv=privGet(),sb=splitBio(me.bio);$('#f-bio').value=sb.text;for(const k of PRIV){const h=k in pv;$(`[data-hide="${k}"]`).checked=h;if(h)$(PEL[k]).value=pv[k]}privUI();
+   $('#f-cust').innerHTML='';sb.cust.forEach(c=>custRow(c,false));(pv.cust||[]).forEach(c=>custRow(c,true))}
 }
 function renderSaves(){const l=G.filter(g=>saves.has(g.id));$('#saves').innerHTML=l.map(g=>person(g,{short:1})).join('')||'<p class="hint">在同桌或全場名錄按「☆ 收藏」，活動後可回顧並交換名片。</p>'}
 $('#cardForm').addEventListener('submit',e=>{e.preventDefault();clearScan();
   const pick=el=>$$(el+' [aria-pressed=true]').map(b=>b.dataset.tag);
-  Object.assign(me,{name:$('#f-name').value.trim()||me.name,brand:$('#f-brand').value.trim(),title:$('#f-title').value.trim(),ind:$('#f-ind').value===OTHER?($('#f-ind2').value.trim()||'其他'):$('#f-ind').value,bio:$('#f-bio').value.trim(),link:$('#f-link').value.trim(),ph:$('#f-ph').value.trim(),em:$('#f-em').value.trim(),pub:$('#f-pub').checked,offer:pick('#f-offer'),seek:pick('#f-seek')});
+  Object.assign(me,{brand:$('#f-brand').value.trim(),title:$('#f-title').value.trim(),ind:$('#f-ind').value===OTHER?($('#f-ind2').value.trim()||'其他'):$('#f-ind').value,bio:$('#f-bio').value.trim(),link:$('#f-link').value.trim(),ph:$('#f-ph').value.trim(),em:$('#f-em').value.trim(),pub:$('#f-pub').checked,offer:pick('#f-offer'),seek:pick('#f-seek')});
   const {name,brand,title,ind,bio,link,ph,em,pub,offer,seek}=me,card={name,brand,title,ind,bio,link,ph,em,pub,offer,seek};
+  {const pv={},cs=$$('#f-cust .cf').map(d=>({k:d.querySelector('[data-ck]').value.trim(),v:d.querySelector('[data-cv]').value.trim(),h:d.querySelector('[data-chide]').checked})).filter(c=>c.k&&c.v);
+   for(const k of PRIV)if($(`[data-hide="${k}"]`).checked){pv[k]=card[k]||'';card[k]=''}
+   pv.cust=cs.filter(c=>c.h).map(({k,v})=>({k,v}));card.bio=joinBio(card.bio,cs.filter(c=>!c.h));
+   if(card.bio.length>300){$('#saved').textContent='介紹加自訂欄位超過 300 字，請精簡一些';return}
+   me.bio=joinBio(me.bio.split(CSEP)[0],cs.filter(c=>!c.h));ls.set('priv_'+me.id,pv)}
   if(DEMO){ls.set('me_'+me.id,card);render();$('#saved').textContent='已儲存，媒合推薦已更新';toast('已儲存');return}
   const btn=e.submitter||$('#cardForm button[type=submit]');btn.disabled=true;$('#saved').textContent='儲存中…';
   FB.saveCard(me.id,card).then(()=>{const g=G.find(x=>x.id===me.id);if(g)Object.assign(g,card);render();$('#saved').textContent='已儲存，全場都看得到更新';toast('已儲存')},
@@ -647,7 +682,7 @@ const withTimeout=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),
 function shrink(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,1280/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(new Error('img')),'image/jpeg',.82)};img.onerror=rej;img.src=URL.createObjectURL(file)})}
 const FL={name:['姓名','#f-name'],brand:['公司／品牌','#f-brand'],title:['職稱','#f-title'],phone:['手機','#f-ph'],email:['Email','#f-em'],industry:['產業','#f-ind'],link:['網址／社群','#f-link'],offer:['能提供','#f-offer'],bio:['介紹','#f-bio']};
 function applyField(k,v){
-  v=String(v||'').trim();if(!v||v==='無'||v==='-')return false;
+  v=String(v||'').trim();if(!v||v==='無'||v==='-'||k==='name')return false;
   const flash=el=>{el.classList.remove('filled');void el.offsetWidth;el.classList.add('filled')};
   if(k==='industry'){if(IND.includes(v)){$('#f-ind').value=v;$('#f-ind2').hidden=true;flash($('#f-ind'))}else{$('#f-ind').value=OTHER;$('#f-ind2').hidden=false;$('#f-ind2').value=v.slice(0,12);flash($('#f-ind2'))}return true}
   if(k==='offer'){const off=v.split(/[、,，\/]/).map(x=>x.trim()).filter(x=>TAGS.includes(x));if(off.length)$$('#f-offer [data-tag]').forEach(b=>b.setAttribute('aria-pressed',off.includes(b.dataset.tag)));return off.length>0}
@@ -678,7 +713,7 @@ const RX={mail:/[\w.+-]+@[\w-]+(\.[\w-]+)+/,url:/((https?:\/\/)?(www\.)?[a-z0-9-
   title:/(董事長|總經理|总经理|執行長|執行董事|創辦人|共同創辦人|負責人|總監|副總|經理|協理|主任|主管|專員|顧問|設計師|工程師|講師|院長|校長|店長|主理人|部長|課長|社長|取締役|代表|パートナー|マネージャー|ディレクター|CEO|CTO|COO|CFO|CMO|Founder|Director|Manager|Partner|President|VP|Head|Lead|Consultant|Designer|Engineer|Owner)/i,
   addr:/(市|區|区|路|街|段|號|号|樓|楼|丁目|町|〒|\d{3}-\d{4}|Road|Rd\.|Street|St\.|Floor|F\.)/};
 const IKW=[['醫療保健',/(醫|診所|醫院|牙科|藥|Clinic|Hospital|Health)/i],['金融投資',/(投資|創投|資本|Capital|Venture|Invest|銀行|證券|保險|インキュベーション|Incubation)/i],['科技 AI',/(科技|資訊|軟體|數位|雲端|系統|\bAI\b|[Dd]igital|[Tt]ech|[Dd]ata|[Cc]loud|[Ss]oftware)/],['設計創意',/(設計|Design|創意|Creative|Studio)/i],['行銷顧問',/(行銷|Marketing|廣告|公關|PR|Media|媒體)/i],['教育知識',/(教育|學院|学院|Academy|School|課程|講師)/i],['餐飲食品',/(餐|食品|Food|咖啡|Cafe|甜點|烘焙)/i],['電商零售',/(電商|零售|選物|Shop|Store|Retail|商店)/i],['企業服務',/(顧問|Consult|管理|人資|會計|法律|事務所)/i]];
-const OPT=[['','不套用'],['name','姓名'],['brand','公司／品牌'],['title','職稱'],['phone','手機'],['email','Email'],['link','網址／社群'],['bio','加到介紹']];
+const OPT=[['','不套用'],['brand','公司／品牌'],['title','職稱'],['phone','手機'],['email','Email'],['link','網址／社群'],['bio','加到介紹'],['custom','自訂欄位…']];
 function classify(lines){
   const out={},used=new Set();
   const pick=(k,i)=>{if(out[k]===undefined&&!used.has(i)){out[k]=i;used.add(i)}};
@@ -700,7 +735,7 @@ async function runOCR(file,res,say){
   const r=await w.recognize(c,{},{text:true,blocks:true});
   const lines=[];for(const b of r.data.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[]){const t=tidy(l.text||'');if(t.length>=2&&(l.confidence??100)>40)lines.push({t,c:l.confidence??100,h:(l.bbox?.y1-l.bbox?.y0)||0})}
   if(!lines.length)throw new Error('no text');
-  const cl=classify(lines),as={};for(const k of ['name','brand','title','link'])if(cl[k]!==undefined)as[cl[k]]=k;
+  const cl=classify(lines),as={};for(const k of ['brand','title','link'])if(cl[k]!==undefined)as[cl[k]]=k;
   const txt=lines.map(l=>l.t).join(' ');const ind=IKW.find(([,re])=>re.test(txt));
   for(const [i,k] of Object.entries(as))applyField(k,lines[i].t);
   if(cl.mailText)applyField('email',cl.mailText);if(cl.phoneText)applyField('phone',cl.phoneText);
@@ -708,16 +743,31 @@ async function runOCR(file,res,say){
   if(ind&&!$('#f-ind').dataset.touched)applyField('industry',ind[0]);
   res.innerHTML=`<p class="k" style="margin:4px 0 2px">名片上讀到的文字：可直接改字，並選要套用到哪一欄（選「不套用」就不會寫入）</p>`+lines.map((l,i)=>`<div class="sr${as[i]?' on':''}"><select class="in ocrsel" data-line="${i}" aria-label="套用到哪一欄" style="min-height:36px;padding:4px 8px;font-size:14px">${OPT.map(([v,n])=>`<option value="${v}"${(as[i]||'')===v?' selected':''}>${n}</option>`).join('')}</select><input class="in ocrtx" data-line="${i}" value="${esc(l.t)}" aria-label="修改這行文字"></div>`).join('');
   res.querySelectorAll('.ocrtx').forEach(x=>x.addEventListener('input',()=>{const i=+x.dataset.line,old=lines[i].t,v=x.value.trim(),k=res.querySelector(`.ocrsel[data-line="${i}"]`).value;lines[i].t=v;
-    if(k==='bio'){const b=$('#f-bio');b.value=old&&b.value.includes(old)?b.value.replace(old,v):b.value}else if(k&&k!=='offer'){const el=$(FL[k][1]);if(el)el.value=v}}));
-  res.querySelectorAll('.ocrsel').forEach(s=>s.addEventListener('change',()=>{const l=lines[+s.dataset.line].t,k=s.value;s.closest('.sr').classList.toggle('on',!!k);if(k==='bio'){const b=$('#f-bio');b.value=(b.value?b.value+' ':'')+l;applyField('bio',b.value)}else if(k)applyField(k,l)}));
+    if(k==='bio'){const b=$('#f-bio');b.value=old&&b.value.includes(old)?b.value.replace(old,v):b.value}else if(k==='custom'){const d=$(`#f-cust .cf[data-line="${i}"] [data-cv]`);if(d)d.value=v}else if(k&&k!=='offer'){const el=$(FL[k][1]);if(el)el.value=v}}));
+  res.querySelectorAll('.ocrsel').forEach(s=>s.addEventListener('change',()=>{const l=lines[+s.dataset.line].t,k=s.value;s.closest('.sr').classList.toggle('on',!!k);$$(`#f-cust .cf[data-line="${s.dataset.line}"]`).forEach(d=>{if(k!=='custom')d.remove()});
+    if(k==='custom'){if(!$(`#f-cust .cf[data-line="${s.dataset.line}"]`)){const d=custRow({v:l},false,s.dataset.line);d.querySelector('[data-ck]').focus()}}
+    else if(k==='bio'){const b=$('#f-bio');b.value=(b.value?b.value+' ':'')+l;applyField('bio',b.value)}else if(k)applyField(k,l)}));
 }
 
-document.querySelectorAll('label[for=scanIn],label[for=scanUp]').forEach(l=>l.addEventListener('click',()=>{getSampler().then(s=>{if(!s)getOCR().catch(()=>{})})}));
+document.querySelectorAll('#camBtn,label[for=scanUp]').forEach(l=>l.addEventListener('click',()=>{getSampler().then(s=>{if(!s)getOCR().catch(()=>{})})}));
 $('#scanUp').addEventListener('change',e=>onScan(e));
 $('#scanIn').addEventListener('change',e=>onScan(e));
 function clearScan(){$('#scanBox').querySelectorAll('.scanimg,#scanRes,.bar').forEach(x=>x.remove());$('#scanMsg').textContent=''}
-async function onScan(e){
-  const f=e.target.files[0];e.target.value='';if(!f)return;
+let camStream=null;
+function camStop(){if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}$('#cam').hidden=true;document.body.style.overflow=''}
+async function camOpen(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('#scanIn').click();return}
+  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}
+  catch(err){console.warn(err);toast(err&&err.name==='NotAllowedError'?'請允許使用相機，或改用「上傳名片照片」':'無法開啟相機，改用系統拍照');if(!(err&&err.name==='NotAllowedError'))$('#scanIn').click();return}
+  const v=$('#camV');v.srcObject=camStream;$('#cam').hidden=false;document.body.style.overflow='hidden';try{await v.play()}catch(e){}
+}
+document.body.appendChild($('#cam'));$('#camBtn').addEventListener('click',camOpen);
+$('#camX').addEventListener('click',camStop);
+$('#camU').addEventListener('click',()=>{camStop();$('#scanUp').click()});
+$('#camS').addEventListener('click',()=>{const v=$('#camV');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+  camStop();c.toBlob(b=>{if(b)scanFile(new File([b],'card.jpg',{type:'image/jpeg'}))},'image/jpeg',.92)});
+function onScan(e){const f=e.target.files[0];e.target.value='';if(f)scanFile(f)}
+async function scanFile(f){
   const msg=$('#scanMsg'),box=$('#scanBox');box.querySelectorAll('.scanimg,#scanRes,.bar').forEach(x=>x.remove());
   const wrap=document.createElement('div');wrap.className='scanimg';const im=new Image();im.alt='已上傳的名片';im.src=URL.createObjectURL(f);wrap.appendChild(im);
   const bar=document.createElement('div');bar.className='bar';const res=document.createElement('div');res.id='scanRes';
