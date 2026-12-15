@@ -164,6 +164,9 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
 .pw{margin-bottom:8px}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.fold{margin-top:10px}.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border:1px solid rgba(230,201,138,.35);border-radius:12px;color:var(--gold2);font-size:15px;-webkit-tap-highlight-color:transparent}
+.fold>summary::-webkit-details-marker{display:none}.fold>summary::after{content:"展開 ▾";font-size:13px;color:var(--gold)}.fold[open]>summary::after{content:"收起 ▴"}
+.mscroll{max-height:min(58vh,520px);overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-radius:14px}.mscroll .map{margin-top:10px}
 @media(max-width:420px){.nav b{font-size:13px}.nav small{font-size:10px}.map .t{font-size:11px}}
 </style>
 </head>
@@ -203,8 +206,10 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
     <div class="card">
       <h2>現場桌次配置圖</h2>
       <p class="hint" style="margin:0">大直典華・合翼廳 60 桌。點任一桌可看這桌的賓客，報到後會標出你的桌位。</p>
-      <div class="map" id="gmap"></div>
+      <details class="fold" id="gfold"><summary>60 桌配置圖</summary>
+      <div class="mscroll"><div class="map" id="gmap"></div></div>
       <div id="gtbl" aria-live="polite"></div>
+      </details>
       <button type="button" class="btn ghost sm" data-seatimg style="margin-top:12px">查看現場原圖</button>
     </div>
     <button type="button" class="vip" data-egg><span class="ic">✦</span><span><span class="a">賓客限定・專屬體驗</span><br><span class="b">SENZFOR 大獅之夜專屬體驗版</span><br><span class="c">會議 → 知識 → Agent，一條企業成長路徑</span></span><span class="go">→</span></button>
@@ -240,8 +245,10 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
       <button type="button" class="vip" data-egg><span class="ic">✦</span><span><span class="a">賓客限定・專屬體驗</span><br><span class="b">SENZFOR 大獅之夜專屬體驗版</span><br><span class="c">會議 → 知識 → Agent，一條企業成長路徑</span></span><span class="go">→</span></button>
       <div class="card">
         <h2>桌次位置</h2>
-        <div class="map" id="map"></div>
+        <details class="fold" id="hfold"><summary>我的桌位圖</summary>
+        <div class="mscroll"><div class="map" id="map"></div></div>
         <div id="tbl" aria-live="polite"></div>
+        </details>
         <p class="hint">點任一桌即可查看該桌賓客。金色發光的是你的桌。</p>
         <button type="button" class="btn ghost sm" data-seatimg>查看現場原圖</button>
       </div>
@@ -587,7 +594,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.gtb){const n=+b.dataset.gtb,mn=b.dataset.mn==='1';gsel=(gsel&&gsel.n===n&&gsel.mn===mn)?null:{n,mn};renderGate();if(gsel)$('#gtbl').scrollIntoView({behavior:'smooth',block:'nearest'});return}
   if(b.dataset.seatimg!==undefined){const bx=$('#imgbox'),im=bx.querySelector('img');if(!im.src)im.src=im.dataset.src;bx.hidden=false;bx.scrollTop=0;return}
   if(b.dataset.imgclose!==undefined){$('#imgbox').hidden=true;return}
-  if(b.dataset.findme!==undefined){const t=$('#map .t.me');(t||$('#map')).scrollIntoView({behavior:'smooth',block:'center'});return}
+  if(b.dataset.findme!==undefined){$('#hfold').open=true;const t=$('#map .t.me'),box=$('#map').parentElement;$('#hfold').scrollIntoView({behavior:'smooth',block:'start'});if(t)box.scrollTop+=t.getBoundingClientRect().top-box.getBoundingClientRect().top-box.clientHeight/2;return}
   if(b.dataset.tb){const n=+b.dataset.tb,mn=b.dataset.mn==='1';sel=(sel&&sel.n===n&&sel.mn===mn)?null:{n,mn};render();if(sel)$('#tbl').scrollIntoView({behavior:'smooth',block:'nearest'})}
   if(b.dataset.go)go(b.dataset.go);
   if(b.hasAttribute('data-copyid')){navigator.clipboard?.writeText('@490ptyly').then(()=>toast('已複製，可在 LINE 搜尋 ID 加入好友'),()=>toast('請在 LINE 搜尋 ID：@490ptyly'))??toast('請在 LINE 搜尋 ID：@490ptyly')}
