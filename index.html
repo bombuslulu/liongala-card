@@ -612,7 +612,7 @@ async function refresh(force){
 })();
 
 function person(g,opt={}){
-  const fit=opt.fit?`<div class="fit">合作契合點：${opt.fit}</div>`:'';
+  const fit=opt.fit?`<div class="fit"><b>合作契合點</b><br>${opt.fit}</div>`:'';
   return `<div class="p" data-pid="${esc(g.id)}"><h3><span>${esc(g.name)}</span><button class="star" data-save="${g.id}" aria-pressed="${saves.has(g.id)}">${saves.has(g.id)?'★ 已收藏':'☆ 收藏'}</button></h3>
   <div class="sub">${[[g.brand,g.title].filter(Boolean).map(esc).join('｜'),esc(g.ind),tlabel(g)+(g.n>1?`（${g.n} 位）`:'')].filter(Boolean).join('・')}</div>${contact(g)}
   ${(()=>{const sb=splitBio(g.bio);return (sb.cust.length?`<div class="cx">${sb.cust.map(c=>`<span>${esc(c.k)}：<b>${esc(c.v)}</b></span>`).join('')}</div>`:'')+(opt.short||!sb.text?'':`<div style="font-size:15px">${esc(sb.text)}</div>`)})()}
@@ -622,13 +622,19 @@ function person(g,opt={}){
 function contact(g){const ph=String(g.ph||'').trim(),em=String(g.em||'').trim();if(!ph&&!em)return '';
   return `<div class="ct">${ph?`<a href="tel:${esc(ph.replace(/[^\d+]/g,''))}">📱 ${esc(ph)}</a>`:''}${em&&/^[^\s@<>"']+@[^\s@<>"']+$/.test(em)?`<a href="mailto:${esc(em)}">✉ ${esc(em)}</a>`:''}</div>`}
 // 標籤配對：完全相同，或關鍵詞有交集（自訂標籤也能配到，例如「醫師專業背書」對「醫師人脈」）
-const TSTOP=new Set(['合作','資源','專業','夥伴','經驗','客戶','客群','方案','工具','內容','服務','經營','管理','在地','網絡','社群','觀點','產業','題材','模式','企業']);
+const TSTOP=new Set(['合作','資源','專業','夥伴','經驗','客戶','客群','方案','工具','內容','服務','經營','管理','在地','網絡','社群','觀點','產業','題材','模式','企業','技術']);
 const tkeys=t=>{t=String(t).toLowerCase().replace(/[（(].*?[)）]/g,'');const k=new Set((t.match(/[a-z]{2,}/g)||[]));const h=t.replace(/[^\u4e00-\u9fff]+/g,'|').split('|');
   for(const w of h)for(let i=0;i<w.length-1;i++){const b=w.slice(i,i+2);if(!/[與和的及或]/.test(b)&&!TSTOP.has(b))k.add(b)}return k};
 const TK=new Map(),tk=t=>{if(!TK.has(t))TK.set(t,tkeys(t));return TK.get(t)};
 // 長句資源要有 2 個關鍵詞相同才算契合；短標籤（例如「AI 技術」）1 個相同即可，避免一個詞配到一大群人
 const simTag=(x,y)=>{if(x===y)return true;const a=tk(x),b=tk(y);let n=0;for(const v of a)if(b.has(v))n++;return n>=2||(n===1&&Math.min(a.size,b.size)<=2)};
 const hit=(list)=>x=>list.some(y=>simTag(x,y));
+// 合作契合說明：清楚寫出「誰的資源」對應「誰的需求」，避免把你能提供的誤看成對方的資源
+const fpairs=(offer,seek)=>offer.map(o=>[o,seek.filter(y=>simTag(o,y))]).filter(p=>p[1].length);
+function fitText(g){const a=fpairs(g.offer,me.seek),b=fpairs(me.offer,g.seek),L=[];
+  if(a.length)L.push('他能幫你：'+a.map(([o,v])=>`他的「${o}」→ 你需要的「${v.join('、')}」`).join('；'));
+  if(b.length)L.push('你能幫他：'+b.map(([o,v])=>`你的「${o}」→ 他需要的「${v.join('、')}」`).join('；'));
+  return L.map(esc).join('<br>')}
 const others=()=>G.filter(g=>(!me||g.id!==me.id)&&g.pub!==false);
 function render(){
   $('#hello').textContent=`${me.name}，歡迎蒞臨大獅之夜`;
@@ -640,7 +646,7 @@ function render(){
   $('#homeMates').innerHTML=mates.slice(0,2).map(g=>person(g,{short:1})).join('')||'<p class="hint">同桌賓客尚未填寫介紹。</p>';
   $('#mates').innerHTML=mates.map(g=>person(g)).join('')||'<p class="hint">同桌賓客尚未填寫介紹。</p>';
   const recs=others().map(g=>{const a=g.offer.filter(hit(me.seek)),b=me.offer.filter(hit(g.seek));return{g,s:a.length*2+b.length,a,b}}).filter(r=>r.s>0).sort((x,y)=>y.s-x.s).slice(0,4);
-  $('#recs').innerHTML=recs.map(r=>person(r.g,{short:1,fit:[r.a.length?`對方能提供你在找的「${r.a.join('、')}」`:'',r.b.length?`你能提供對方需要的「${r.b.join('、')}」`:''].filter(Boolean).map(esc).join('；')})).join('')||'<p class="hint">完善「我正在尋找」標籤，就能獲得推薦。</p>';
+  $('#recs').innerHTML=recs.map(r=>person(r.g,{short:1,fit:fitText(r.g)})).join('')||'<p class="hint">完善「我正在尋找」標籤，就能獲得推薦。</p>';
   renderAll();if(render.keepForm)renderTblLock();else renderCard();renderSaves();drawWeb();
 }
 function renderTable(){
@@ -983,7 +989,7 @@ function drawWeb(){
   const info=$('#webinfo');
   if(!wsel){const n=adj[mi].length;info.innerHTML=`<p class="hint">${E.length<10?'賓客陸續填好「我能提供／我正在尋找」後，連結會一條條長出來。':''}全場共 ${E.length} 條合作契合，圖上每人只畫最契合的 ${WTOP} 條（線越粗越契合）。你有 ${n} 條，點任一位賓客看完整連結。雙指或 Ctrl＋滾輪縮放、拖曳移動。</p>`;return}
   const gi=ix.get(wsel),g=A[gi],links=adj[gi].slice().sort((a,b)=>b.sc-a.sc).map(e=>e.i===gi?e.b:e.a);
-  info.innerHTML=(g.id===me.id?`<p class="hint">這是你，有 ${links.length} 條合作連結。</p>`:person(g.ind==='LION'?{...g,ind:(G.find(x=>x.id===g.id)||{}).ind||''}:g,{short:1,fit:[g.offer.filter(hit(me.seek)).join('、'),me.offer.filter(hit(g.seek)).join('、')].some(Boolean)?`對方能給你「${esc(g.offer.filter(hit(me.seek)).join('、')||'—')}」；你能給對方「${esc(me.offer.filter(hit(g.seek)).join('、')||'—')}」`:''}))+`<p class="k">與 ${links.length} 位賓客有合作契合（由高到低）</p><div class="chips">${links.map(x=>`<button type="button" class="chip" data-node="${x.id}">${esc(x.id===me.id?'我':x.name)}・${esc(guessInd(x))}</button>`).join('')}</div>`;
+  info.innerHTML=(g.id===me.id?`<p class="hint">這是你，有 ${links.length} 條合作連結。</p>`:person(g.ind==='LION'?{...g,ind:(G.find(x=>x.id===g.id)||{}).ind||''}:g,{short:1,fit:fitText(g)}))+`<p class="k">與 ${links.length} 位賓客有合作契合（由高到低）</p><div class="chips">${links.map(x=>`<button type="button" class="chip" data-node="${x.id}">${esc(x.id===me.id?'我':x.name)}・${esc(guessInd(x))}</button>`).join('')}</div>`;
 }
 const wreq=()=>{if(!wraf)wraf=requestAnimationFrame(()=>{wraf=0;drawWeb()})};
 function wclamp(){const s=$('#websvg'),W=s.clientWidth,H=s.clientHeight,mx=W*WV.k/2,my=H*WV.k/2;WV.x=Math.max(-mx,Math.min(mx,WV.x));WV.y=Math.max(-my,Math.min(my,WV.y));s.style.touchAction=WV.k>1.01?'none':'pan-y'}
