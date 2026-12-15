@@ -33,6 +33,12 @@ for r in rows[1:]:
         if ph and ph not in e['phones']: e['phones'].append(ph)
     tk = re.sub(r'\s', '', val('tk')).upper()
     if tk and tk not in e['tickets']: e['tickets'].append(tk)
+# 名單外另外加的賓客（例如測試帳號）：名單旁的「加入賓客.csv」（欄位：姓名,桌號,手機），不進公開 repo
+_xp = os.path.join(os.path.dirname(os.path.abspath(src)), '加入賓客.csv')
+if os.path.exists(_xp):
+    for r in csv.DictReader(open(_xp, encoding='utf-8-sig')):
+        ph = re.sub(r'\D', '', r.get('手機') or '')
+        g.append(dict(name=r['姓名'].strip(), table=r['桌號'].replace(' ', ''), n=1, phones=[ph] if ph else [], tickets=[]))
 # 同名同桌、自己沒有手機／票號的座位：用同組報名人的手機驗證（同一人幫其他人一起報名）
 grp = collections.defaultdict(list)
 for e in g: grp[(e['name'], e['table'])].append(e)
