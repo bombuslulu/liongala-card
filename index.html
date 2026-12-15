@@ -195,8 +195,8 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
         <button class="btn" type="submit">查詢報到</button>
       </div>
       <div id="vf" hidden style="margin-top:12px">
-        <p class="lbl" id="vfl">請輸入報名手機的末四碼</p>
-        <div class="row"><input class="in" id="vq" placeholder="手機末四碼" inputmode="text" autocapitalize="characters" aria-labelledby="vfl" autocomplete="off"><button class="btn" type="button" id="vbtn">確認身分</button></div>
+        <p class="lbl" id="vfl">請輸入報名時填寫的完整手機號碼（例如 0912345678）</p>
+        <div class="row"><input class="in" id="vq" placeholder="0912345678" inputmode="tel" autocapitalize="characters" aria-labelledby="vfl" autocomplete="off"><button class="btn" type="button" id="vbtn">確認身分</button></div>
       </div>
       <div id="pick"></div>
       <p class="err" id="err" role="alert"></p>
@@ -372,7 +372,7 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
 <div class="toast" id="toast"></div>
 <div class="imgbox" id="imgbox" hidden role="dialog" aria-label="現場桌次原圖"><p>合翼廳 60 桌・可放大查看</p><button type="button" class="x" data-imgclose aria-label="關閉">✕</button><img alt="大直典華合翼廳 60 桌現場配置圖" data-src="seatmap.jpg"></div>
 
-<script src="fb.js?v=20261215d"></script>
+<script src="fb.js?v=20261215e"></script>
 <script>
 {
 const IND=['品牌消費','科技 AI','行銷顧問','內容創作','電商零售','餐飲食品','金融投資','教育知識','設計創意','企業服務'];
@@ -453,7 +453,7 @@ async function joinIn(id,code){
   $('#err').textContent=x.r==='other'?OTHER_MSG:'這個報到碼已失效，請洽現場報到處重新產生';return true}
 let pend=[];
 const OTHER_MSG='這個名字已在另一支手機完成報到。若那不是你，請到現場報到處，由工作人員協助轉移。';
-const VF_TXT='請輸入報名手機的末四碼';
+const VF_TXT='請輸入報名時填寫的完整手機號碼（例如 0912345678）';
 function askVerify(list,staff){pend=list;$('#vfl').textContent=staff?'這個名字沒有登記手機，請到現場報到處，由工作人員出示報到 QR 讓你掃描（或輸入工作人員給你的報到碼）':VF_TXT;$('#vf').hidden=false;$('#vq').value='';$('#err').textContent='';setTimeout(()=>$('#vq').focus(),50)}
 function showPick(list,code){
   const grp=[],seen=new Map();for(const g of list){const k=g.name+'|'+g.t+'|'+(g.main?1:0);if(seen.has(k))seen.get(k).n++;else{const o={g,n:1};seen.set(k,o);grp.push(o)}}
@@ -472,7 +472,7 @@ async function choose(g){
 }
 $('#ckForm').addEventListener('submit',async e=>{e.preventDefault();const raw=$('#q').value.trim(),q=nq(raw);$('#vf').hidden=true;$('#pick').innerHTML='';pend=[];
   if(!q){$('#err').textContent='請輸入你的姓名';return}
-  // 報到一律：先輸入姓名 → 點選自己 → 輸入手機末四碼（不再用手機全號或票號直接報到）
+  // 報到一律：先輸入姓名 → 點選自己 → 輸入完整手機號碼（不再用末四碼，也不能只打手機或票號直接報到）
   const k=raw.toLowerCase().replace(/\s+/g,'');
   const find=()=>G.filter(x=>x.name.toLowerCase().replace(/\s+/g,'').includes(k));
   let hits=find();
@@ -480,8 +480,9 @@ $('#ckForm').addEventListener('submit',async e=>{e.preventDefault();const raw=$(
   if(!hits.length){$('#err').textContent='查無符合的賓客'+(DEMO?'（示範可輸入：陳）':'');return}
   $('#err').textContent='';showPick(hits);
 });
-function verify(){const v=nq($('#vq').value);
-  if(!v){$('#err').textContent='請輸入手機末四碼';return}
+function verify(){let v=nq($('#vq').value);if(/^\+?886\d{9}$/.test(v))v='0'+v.replace(/^\+?886/,'');
+  if(!v){$('#err').textContent='請輸入完整手機號碼';return}
+  if(/^\d{1,7}$/.test(v)){$('#err').textContent='請輸入完整的手機號碼（10 碼），不是末四碼';return}
   (async()=>{$('#err').textContent='確認中…';let x;try{x=await claimAny(pend,v)}catch(e){$('#err').textContent='網路不穩，請再試一次';return}
     if(x.r==='ok'||x.r==='mine'){$('#err').textContent='';$('#vf').hidden=true;pend=[];enter(x.g);return}
     if(x.r==='other'){$('#err').textContent=ALL_TAKEN(pend.length);return}

@@ -125,7 +125,7 @@ const FB = {
       for (const r of rows.slice(i, i + 120)) {
         const phones = (r.phones || []).map(p => String(p).replace(/\D/g, '')).filter(Boolean);
         const tickets = (r.tickets || []).map(nq).filter(Boolean);
-        const codes = [...new Set([...phones, ...phones.map(p => p.slice(-4)), ...tickets])];
+        const codes = [...new Set([...phones, ...tickets])];  // 報到要輸入完整手機號碼（不再接受末四碼）
         b.set(doc(db, 'secrets', r.id), { codes, open: false });
         for (const p of new Set(phones)) b.set(doc(db, 'lookup', await lookupKey('p', p)), { gids: arrayUnion(r.id) }, { merge: true });
         for (const t of new Set(tickets)) b.set(doc(db, 'lookup', await lookupKey('t', t)), { gids: arrayUnion(r.id) }, { merge: true });
@@ -141,7 +141,7 @@ const FB = {
     const card = {}; for (const k of CARD_KEYS) if (g[k] !== undefined) card[k] = g[k];
     Object.assign(card, { t: +g.t || 0, main: !!g.main, added: true, v: 1 });
     b.set(doc(db, 'dir', shardOf(g.id)), { [g.id]: card, last: g.id, at: serverTimestamp() }, { merge: true });
-    const codes = [...new Set([ph, ph.slice(-4), tk, join].filter(Boolean))];
+    const codes = [...new Set([ph, tk, join].filter(Boolean))];
     b.set(doc(db, 'secrets', g.id), { codes, open: false, join });
     if (ph) b.set(doc(db, 'lookup', await lookupKey('p', ph)), { gids: arrayUnion(g.id) }, { merge: true });
     if (tk) b.set(doc(db, 'lookup', await lookupKey('t', tk)), { gids: arrayUnion(g.id) }, { merge: true });
