@@ -989,7 +989,7 @@ function drawWeb(){
   const info=$('#webinfo');
   if(!wsel){const n=adj[mi].length;info.innerHTML=`<p class="hint">${E.length<10?'賓客陸續填好「我能提供／我正在尋找」後，連結會一條條長出來。':''}全場共 ${E.length} 條合作契合，圖上每人只畫最契合的 ${WTOP} 條（線越粗越契合）。你有 ${n} 條，點任一位賓客看完整連結。雙指或 Ctrl＋滾輪縮放、拖曳移動。</p>`;return}
   const gi=ix.get(wsel),g=A[gi],links=adj[gi].slice().sort((a,b)=>b.sc-a.sc).map(e=>e.i===gi?e.b:e.a);
-  info.innerHTML=(g.id===me.id?`<p class="hint">這是你，有 ${links.length} 條合作連結。</p>`:person(g,{short:1,fit:fitText(g)}))+`<p class="k">與 ${links.length} 位賓客有合作契合（由高到低）</p><div class="chips">${links.map(x=>`<button type="button" class="chip" data-node="${x.id}">${esc(x.id===me.id?'我':x.name)}・${esc(guessInd(x))}</button>`).join('')}</div>`;
+  info.innerHTML=(g.id===me.id?`<p class="hint">這是你，有 ${links.length} 條合作連結。</p>`:person(g.ind==='LION'?{...g,ind:(G.find(x=>x.id===g.id)||{}).ind||''}:g,{short:1,fit:fitText(g)}))+`<p class="k">與 ${links.length} 位賓客有合作契合（由高到低）</p><div class="chips">${links.map(x=>`<button type="button" class="chip" data-node="${x.id}">${esc(x.id===me.id?'我':x.name)}・${esc(guessInd(x))}</button>`).join('')}</div>`;
 }
 const wreq=()=>{if(!wraf)wraf=requestAnimationFrame(()=>{wraf=0;drawWeb()})};
 function wclamp(){const s=$('#websvg'),W=s.clientWidth,H=s.clientHeight,mx=W*WV.k/2,my=H*WV.k/2;WV.x=Math.max(-mx,Math.min(mx,WV.x));WV.y=Math.max(-my,Math.min(my,WV.y));s.style.touchAction=WV.k>1.01?'none':'pan-y'}
