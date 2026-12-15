@@ -89,7 +89,10 @@ button.chip[aria-pressed=true]{background:var(--gold);color:#1a1440;border-color
 .sr.on{background:rgba(230,201,138,.12);color:var(--ink)}.sr.on span::before{content:"✓ ";color:var(--ok)}
 .filled{animation:fill 1.6s}@keyframes fill{0%{border-color:var(--pink);box-shadow:0 0 0 3px rgba(224,86,154,.35)}}
 .web{position:relative;aspect-ratio:1;max-height:620px;margin:6px auto 0;width:100%}
-.web svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.web svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none;border-radius:14px;background:radial-gradient(ellipse at 50% 45%,rgba(138,92,240,.12),transparent 70%)}
+.web .wz{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px;z-index:1}
+.web .wz button{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:rgba(10,13,43,.7);color:var(--gold2);font-size:18px;line-height:1;cursor:pointer}
+.web .wz button[hidden]{display:none}
 .web .nd{cursor:pointer}
 .lg{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--mute);margin-top:8px}
 .lg i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
@@ -273,10 +276,10 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
       </div>
       <div class="card">
         <h2>今晚的闊界生態網</h2>
-        <p class="hint" style="margin:0 0 8px">依產業分群，有合作契合（一方能提供另一方在找的）就牽起一條線。點任一位賓客看他的連結。</p>
+        <p class="hint" style="margin:0 0 8px">依產業分群，有合作契合（一方能提供另一方在找的）就牽起一條線，每人只畫最契合的幾條。點任一位賓客聚焦他的連結。</p>
         <div class="chips" id="wf"><button type="button" class="chip" data-wf="all" aria-pressed="true">全場網絡</button><button type="button" class="chip" data-wf="me" aria-pressed="false">只看我的連結</button><button type="button" class="chip" data-wf="saved" aria-pressed="false">我收藏的人</button></div>
-        <div class="web" id="web"><svg id="websvg" role="img" aria-label="賓客依產業分群的合作網絡圖"></svg></div>
-        <div class="lg"><span><i style="background:var(--gold)"></i>與我有關</span><span><i style="background:#b79cff"></i>賓客之間</span><span><i style="background:var(--pink)"></i>選取中的連結</span></div>
+        <div class="web" id="web"><svg id="websvg" role="img" aria-label="賓客依產業分群的合作網絡圖"></svg><div class="wz"><button type="button" data-wz="+" aria-label="放大">＋</button><button type="button" data-wz="-" aria-label="縮小">－</button><button type="button" data-wz="0" id="wz0" aria-label="回到全覽" hidden>⟲</button></div></div>
+        <div class="lg"><span><i style="background:var(--gold)"></i>與我有關</span><span><i style="background:#b79cff"></i>賓客之間</span><span><i style="background:var(--pink)"></i>選取中的連結</span></div><div class="lg" id="wclu"></div>
         <div id="webinfo"></div>
       </div>
     </div>
@@ -747,36 +750,134 @@ bio=依名片內容寫一句 30 字內的繁體中文介紹
   }catch(err){done(err&&err.code==='not_granted'?'需要同意使用 Claude 才能辨識名片，也可以手動填寫。':err&&err.code==='rate_limited'?'辨識太頻繁，請稍候再試。':'辨識失敗，請換一張清晰、光線充足的照片再試。')}
 }
 
-// 闊界生態網
-let wf='all',wsel=null;
+// 闊界生態網：知識圖譜式呈現。依產業分群做力導向佈局，每人只畫最契合的幾條線，點選聚焦、可縮放拖曳
+let wf='all',wsel=null,whov=null,WL=null,WV={k:1,x:0,y:0},wmoved=false,wraf=0,wtw=0;
+const WTOP=3,WTOPME=5;
 const fitScore=(a,b)=>a.offer.filter(hit(b.seek)).length+b.offer.filter(hit(a.seek)).length;
 const HUE=['#e6c98a','#b79cff','#7fd6ff','#f08cbd','#9fb4ff','#ffb37a','#c8b6ff','#ff9db8','#9ad0ff','#f6e6bd'];
+const XHUE={'醫療保健':'#ff8f8f','其他':'#a7acd6'};
+const ihue=i=>HUE[IND.indexOf(i)]||XHUE[i]||'#ffd6a5';
+// 沒填產業的賓客：依品牌、職稱、能提供的資源推測分群（只影響圖譜分群，不改資料）
+const WKW=[['醫療保健',/醫|診所|健康|中醫|衛教|視力|牙科|護理|藥|長照|復健|營養|泌尿|皮膚/],['金融投資',/投資|資本|創投|金融|資產|不動產|信託|保險|募資|加速器|財商|理財|銀行|證券|基金/],
+ ['科技 AI',/ai|科技|系統|資安|軟體|雲端|數位|通訊|app|程式|半導體|機器人|saas|平台/i],['教育知識',/教育|課程|講座|學院|學校|講師|培訓|家長|親子|兒童|學員|共學|校園|補習/],
+ ['行銷顧問',/行銷|公關|媒體|曝光|廣告|品牌教練|活動企劃|發表會/],['內容創作',/內容|網紅|影像|創作|youtube|自媒體|出版|作家|podcast|攝影|評測/i],['電商零售',/電商|通路|零售|團購|導購|選物|選品/],
+ ['餐飲食品',/餐飲|食品|甜點|咖啡|酒|料理|餐廳|烘焙|茶飲/],['設計創意',/設計|藝術|美學|視覺|美感|建築|空間/],['企業服務',/顧問|管理|組織|人才|法規|談判|供應鏈|esg|會計|法律|人資|工廠|領導|轉型/i],
+ ['品牌消費',/品牌|保養|美妝|精品|家電|居家|車款|時尚|服飾|生活|香氛|飾品/]];
+const guessInd=g=>{if(g.ind)return g.ind;let best='其他',bs=0;
+  for(const [ind,re] of WKW){const s=[g.brand,g.title].filter(x=>x&&re.test(x)).length*2+[...g.offer,g.bio||''].filter(x=>x&&re.test(x)).length;if(s>bs){bs=s;best=ind}}return best};
+const hseed=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return ((h>>>0)%1000)/1000};
+function wBuild(all){
+  const n=all.length,ix=new Map(all.map((g,i)=>[g.id,i])),E=[],adj=all.map(()=>[]);
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const sc=fitScore(all[i],all[j]);if(sc){const e={a:all[i],b:all[j],i,j,sc,k:E.length};E.push(e);adj[i].push(e);adj[j].push(e)}}
+  // 每人只留最契合的 WTOP 條（我留 WTOPME 條），聯集後就是全場骨架
+  const K=new Set();adj.forEach((l,i)=>{l.slice().sort((x,y)=>y.sc-x.sc||x.k-y.k).slice(0,all[i].id===me.id?WTOPME:WTOP).forEach(e=>K.add(e))});
+  const deg=all.map(()=>0);for(const e of K){deg[e.i]++;deg[e.j]++}
+  const R=deg.map(d=>6+1.9*Math.sqrt(d)),cl=all.map(g=>g.ind),cs=[...new Set(cl)].sort((a,b)=>cl.filter(x=>x===b).length-cl.filter(x=>x===a).length);
+  // 初始：各產業沿圓周排開，群內以向日葵螺旋鋪點
+  const P=all.map(()=>({x:0,y:0,vx:0,vy:0})),RC=cs.length>1?70+Math.sqrt(n)*26:0;
+  cs.forEach((c,k)=>{const a=-Math.PI/2+k*2*Math.PI/cs.length;let j=0;all.forEach((g,i)=>{if(cl[i]!==c)return;const t=j*2.39996+hseed(g.id),rr=14*Math.sqrt(j+.5);P[i].x=RC*Math.cos(a)+rr*Math.cos(t);P[i].y=RC*Math.sin(a)+rr*Math.sin(t);j++})});
+  const ci=cl.map(c=>cs.indexOf(c)),KE=[...K],IT=n>300?160:260;
+  for(let it=0;it<IT;it++){const al=1-it/IT,cx=cs.map(()=>0),cy=cs.map(()=>0),cn=cs.map(()=>0);
+    for(let i=0;i<n;i++){cx[ci[i]]+=P[i].x;cy[ci[i]]+=P[i].y;cn[ci[i]]++}
+    for(let c=0;c<cs.length;c++){cx[c]/=cn[c];cy[c]/=cn[c]}
+    for(let i=0;i<n;i++){const p=P[i];for(let j=i+1;j<n;j++){const q=P[j];let dx=q.x-p.x,dy=q.y-p.y,d2=dx*dx+dy*dy;if(d2>90000)continue;if(d2<.01){dx=hseed(i+'-'+j)-.5;dy=.3;d2=.1}
+      const d=Math.sqrt(d2),m=R[i]+R[j]+6,f=(ci[i]===ci[j]?120:700)/d2+(d<m?(m-d)*.5:0);p.vx-=dx/d*f;p.vy-=dy/d*f;q.vx+=dx/d*f;q.vy+=dy/d*f}}
+    for(const e of KE){const p=P[e.i],q=P[e.j],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy)||1,same=ci[e.i]===ci[e.j],L=same?R[e.i]+R[e.j]+16:R[e.i]+R[e.j]+120,f=(d-L)*(same?.04:.004);p.vx+=dx/d*f;p.vy+=dy/d*f;q.vx-=dx/d*f;q.vy-=dy/d*f}
+    const cr=cs.map(()=>14);for(let i=0;i<n;i++){const c=ci[i];cr[c]=Math.max(cr[c],Math.hypot(P[i].x-cx[c],P[i].y-cy[c])+R[i])}
+    for(let a=0;a<cs.length;a++)for(let b=a+1;b<cs.length;b++){let dx=cx[b]-cx[a],dy=cy[b]-cy[a],d=Math.hypot(dx,dy)||.1;const m=cr[a]+cr[b]+28;if(d<m){const f=(m-d)*.06;for(let i=0;i<n;i++){if(ci[i]===a){P[i].vx-=dx/d*f;P[i].vy-=dy/d*f}else if(ci[i]===b){P[i].vx+=dx/d*f;P[i].vy+=dy/d*f}}}}
+    for(let i=0;i<n;i++){const p=P[i],c=ci[i];p.vx+=(cx[c]-p.x)*.035-p.x*.004;p.vy+=(cy[c]-p.y)*.035-p.y*.004;const v=Math.hypot(p.vx,p.vy),mx=30*al+2;if(v>mx){p.vx*=mx/v;p.vy*=mx/v}p.x+=p.vx*al;p.y+=p.vy*al;p.vx*=.55;p.vy*=.55}}
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;P.forEach((p,i)=>{x0=Math.min(x0,p.x-R[i]);y0=Math.min(y0,p.y-R[i]);x1=Math.max(x1,p.x+R[i]);y1=Math.max(y1,p.y+R[i])});
+  return {all,ix,E,adj,K,deg,R,P,cs,ci,box:{x0,y0,x1,y1}};
+}
 function drawWeb(){
   const s=$('#websvg');if(!s||!me||$('#v-match').hidden)return;
   const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
-  const all=[me,...others().filter(g=>g.offer.length||g.seek.length)].map(g=>g.ind?g:{...g,ind:'其他'}),cx=W/2,cy=H/2,R=Math.min(W,H)*.30,r=Math.min(W,H)*.085,nr=W<420?10:13;
-  const inds=[...allInds(),'其他'].filter((i,k,x)=>x.indexOf(i)===k&&all.some(g=>g.ind===i)),pos={},hubs=[];
-  inds.forEach((ind,k)=>{const a=-Math.PI/2+k*2*Math.PI/inds.length,hx=cx+R*Math.cos(a),hy=cy+R*Math.sin(a);hubs.push({ind,hx,hy,lx:hx+r*.75*Math.cos(a),ly:hy+r*.75*Math.sin(a),c:HUE[IND.indexOf(ind)]||'#ffd6a5'});
-    const gs=all.filter(g=>g.ind===ind);gs.forEach((g,j)=>{const b=a+Math.PI+(j-(gs.length-1)/2)*0.75;const d=gs.length===1?r*.9:r*1.05;pos[g.id]={x:hx+d*Math.cos(b),y:hy+d*Math.sin(b),c:HUE[IND.indexOf(ind)]||'#ffd6a5'}})});
-  const E=[];for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){const sc=fitScore(all[i],all[j]);if(sc)E.push({a:all[i],b:all[j],sc})}
-  const keep=e=>wf==='all'||(wf==='me'&&(e.a.id===me.id||e.b.id===me.id))||(wf==='saved'&&((e.a.id===me.id&&saves.has(e.b.id))||(e.b.id===me.id&&saves.has(e.a.id))));
-  let h='';
-  for(const e of E){if(!keep(e))continue;const A=pos[e.a.id],B=pos[e.b.id],mine=e.a.id===me.id||e.b.id===me.id,on=wsel&&(e.a.id===wsel||e.b.id===wsel);
-    const col=on?'#e0569a':mine?'#e6c98a':'#b79cff',op=wsel?(on?.95:.1):(mine?.8:.35);
-    const mx=(A.x+B.x)/2+(cy-(A.y+B.y)/2)*.15,my=(A.y+B.y)/2-(cx-(A.x+B.x)/2)*.15;
-    h+=`<path d="M${A.x},${A.y} Q${mx},${my} ${B.x},${B.y}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="${(on?1.6:1)*(.8+e.sc*.7)}"/>`}
-  for(const hb of hubs){const w=hb.ind.length*12+14;h+=`<g><circle cx="${hb.hx}" cy="${hb.hy}" r="${r*1.05+nr+4}" fill="${hb.c}" fill-opacity=".06" stroke="${hb.c}" stroke-opacity=".3" stroke-dasharray="3 4"/><rect x="${hb.lx-w/2}" y="${hb.ly-10}" width="${w}" height="20" rx="10" fill="#0a0d2b" stroke="${hb.c}" stroke-opacity=".7"/><text x="${hb.lx}" y="${hb.ly+4}" text-anchor="middle" font-size="11" fill="${hb.c}">${esc(hb.ind)}</text></g>`}
-  for(const g of all){const P=pos[g.id],isMe=g.id===me.id,sv=saves.has(g.id),on=wsel===g.id;const rr=isMe?nr+4:nr;
-    h+=`<g class="nd" data-node="${g.id}" tabindex="0" role="button" aria-label="${esc(g.name)}"><circle cx="${P.x}" cy="${P.y}" r="${rr+(on?3:0)}" fill="${isMe?'#e6c98a':'#151a4d'}" stroke="${on?'#e0569a':P.c}" stroke-width="${on||sv?3:1.5}"/><text x="${P.x}" y="${P.y+4}" text-anchor="middle" font-size="${isMe?12:11}" font-weight="700" fill="${isMe?'#1a1440':'#eef0ff'}" pointer-events="none">${esc(isMe?'我':g.name[0])}</text></g>`}
-  s.innerHTML=h;
+  const all=[me,...others().filter(g=>g.offer.length||g.seek.length)].map(g=>({...g,ind:guessInd(g)}));
+  const key=all.map(g=>[g.id,g.ind,g.offer.join('、'),g.seek.join('、')].join('|')).join('~');
+  if(!WL||WL.key!==key){WL=wBuild(all);WL.key=key}
+  const {E,adj,K,R,P,cs,ci,box,ix}=WL,A=WL.all,mi=ix.get(me.id);
+  if(wsel&&!ix.has(wsel))wsel=null;
+  // 畫面座標
+  const pad=W<420?14:24,bw=box.x1-box.x0,bh=box.y1-box.y0,s0=Math.min((W-pad*2)/bw,(H-pad*2-18)/bh,2.2),k=s0*WV.k,ox=W/2+WV.x-(box.x0+bw/2)*k,oy=H/2+9+WV.y-(box.y0+bh/2)*k;
+  const X=i=>P[i].x*k+ox,Y=i=>P[i].y*k+oy,rz=Math.max(.4,Math.min(1.5,k)),NR=i=>R[i]*rz;
+  // 要畫哪些線
+  const mine=e=>e.i===mi||e.j===mi;
+  let show=wf==='me'?adj[mi]:wf==='saved'?adj[mi].filter(e=>saves.has((e.i===mi?e.b:e.a).id)):[...K];
+  const foc=wsel?ix.get(wsel):whov!=null&&ix.has(whov)?ix.get(whov):null,fe=foc!=null?adj[foc]:[];
+  if(foc!=null&&wf==='all'){const S=new Set(show);for(const e of fe)S.add(e);show=[...S]}
+  const nb=new Set(),act=new Set();if(foc!=null){nb.add(foc);for(const e of fe)if(show.includes(e)){nb.add(e.i);nb.add(e.j)}}
+  if(wf!=='all'){act.add(mi);for(const e of show){act.add(e.i);act.add(e.j)}}
+  const dim=i=>(foc!=null&&!nb.has(i))||(wf!=='all'&&!act.has(i));
+  let h='<defs><radialGradient id="wglow"><stop offset="0" stop-color="#e6c98a" stop-opacity=".55"/><stop offset="1" stop-color="#e6c98a" stop-opacity="0"/></radialGradient></defs>';
+  // 產業群落底圈
+  const hulls=cs.map((c,q)=>{let sx=0,sy=0,m=0;A.forEach((g,i)=>{if(ci[i]===q){sx+=X(i);sy+=Y(i);m++}});sx/=m;sy/=m;let r=0;A.forEach((g,i)=>{if(ci[i]===q)r=Math.max(r,Math.hypot(X(i)-sx,Y(i)-sy)+NR(i)+8)});return {c,x:sx,y:sy,r,col:ihue(c),m}});
+  for(const hb of hulls){const fd=foc!=null&&!A.some((g,i)=>nb.has(i)&&ci[i]===cs.indexOf(hb.c));h+=`<circle cx="${hb.x}" cy="${hb.y}" r="${hb.r}" fill="${hb.col}" fill-opacity="${fd?.02:.06}" stroke="${hb.col}" stroke-opacity="${fd?.08:.28}" stroke-dasharray="2 5"/>`}
+  // 連線：同群用產業色、跨群用紫、與我有關用金、選取中用粉
+  const ordered=show.slice().sort((a,b)=>(fe.includes(a)?1:0)-(fe.includes(b)?1:0)||(mine(a)?1:0)-(mine(b)?1:0));
+  for(const e of ordered){const on=fe.includes(e),my=mine(e),same=ci[e.i]===ci[e.j];
+    const col=on?'#e0569a':my?'#e6c98a':same?ihue(cs[ci[e.i]]):'#b79cff',op=foc!=null?(on?.95:.05):my?.85:same?.55:.22,sw=(on?1.6:1)*(.7+e.sc*.55)*Math.min(1.4,rz);
+    const x1=X(e.i),y1=Y(e.i),x2=X(e.j),y2=Y(e.j),dx=x2-x1,dy=y2-y1,c=same?0:.12;
+    h+=`<path d="M${x1},${y1} Q${(x1+x2)/2-dy*c},${(y1+y2)/2+dx*c} ${x2},${y2}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="${sw}" stroke-linecap="round"/>`}
+  // 節點
+  const ord=A.map((g,i)=>i).sort((a,b)=>(a===mi)-(b===mi)||(nb.has(a)?1:0)-(nb.has(b)?1:0));
+  for(const i of ord){const g=A[i],x=X(i),y=Y(i),isMe=i===mi,sv=saves.has(g.id),on=wsel===g.id,d=dim(i),r=NR(i)+(isMe?3:0)+(on?2:0),col=ihue(g.ind);
+    if(isMe)h+=`<circle cx="${x}" cy="${y}" r="${r*2.4}" fill="url(#wglow)" pointer-events="none"/>`;
+    h+=`<g class="nd" data-node="${g.id}" tabindex="0" role="button" aria-label="${esc(g.name)}・${esc(g.ind)}" opacity="${d?.22:1}"><circle cx="${x}" cy="${y}" r="${r+6}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${r}" fill="${isMe?'#e6c98a':'#141a4f'}" stroke="${on?'#e0569a':col}" stroke-width="${on||sv?3:1.6}"/>${r>=7?`<text x="${x}" y="${y+r*.36}" text-anchor="middle" font-size="${Math.max(9,Math.round(r*.95))}" font-weight="700" fill="${isMe?'#1a1440':'#eef0ff'}" pointer-events="none">${esc(isMe?'我':g.name[0])}</text>`:''}</g>`}
+  // 文字標籤：群落名稱優先，再依「我、選取中、相鄰、人脈多」排序，放得下才顯示，避免文字疊在一起
+  const placed=[],fits=(x0,y0,x1,y1)=>x0>=2&&x1<=W-2&&y0>=0&&y1<=H&&!placed.some(b=>x0<b[2]&&x1>b[0]&&y0<b[3]&&y1>b[1]);
+  let lh='';
+  for(const i of A.map((g,i)=>i))if(!dim(i))placed.push([X(i)-NR(i),Y(i)-NR(i),X(i)+NR(i),Y(i)+NR(i)]);
+  for(const hb of hulls.slice().sort((a,b)=>b.m-a.m)){const w=hb.c.length*(W<420?12:13)+(W<420?14:18);let x=Math.max(w/2+2,Math.min(W-w/2-2,hb.x));
+    if(hb.x<0||hb.x>W||hb.y<0||hb.y>H)continue;
+    const fd=foc!=null&&!A.some((g,i)=>nb.has(i)&&ci[i]===cs.indexOf(hb.c));
+    if(fd)continue;
+    const cand=[[x,hb.y-hb.r-2],[x,hb.y+hb.r+2],[x,hb.y-hb.r+12],[x,hb.y+hb.r-12],[x-w*.55,hb.y-hb.r-2],[x+w*.55,hb.y-hb.r-2],[hb.x-hb.r-w/2+6,hb.y],[hb.x+hb.r+w/2-6,hb.y]];
+    const at=cand.find(([xx,yy])=>yy>=12&&yy<=H-12&&xx>=w/2+2&&xx<=W-w/2-2&&fits(xx-w/2,yy-11,xx+w/2,yy+11));if(!at)continue;x=at[0];const y=at[1];placed.push([x-w/2,y-11,x+w/2,y+11]);
+    lh+=`<g pointer-events="none" opacity="${fd?.35:1}"><rect x="${x-w/2}" y="${y-10}" width="${w}" height="20" rx="10" fill="#0a0d2b" stroke="${hb.col}" stroke-opacity=".75"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="12" font-weight="700" fill="${hb.col}">${esc(hb.c)}</text></g>`}
+  const pri=i=>(i===mi?1e6:0)+(wsel===A[i].id?5e5:0)+(nb.has(i)?1e5:0)+(dim(i)?-1e6:0)+WL.deg[i]*10+(saves.has(A[i].id)?50:0);
+  const cand=A.map((g,i)=>i).sort((a,b)=>pri(b)-pri(a)),many=k<1.1&&A.length>36;
+  for(const i of cand){if(dim(i)||i===mi)continue;if(many&&!(i===mi||nb.has(i)||WL.deg[i]>=6))continue;
+    const g=A[i],t=i===mi?'我':g.name.length>7?g.name.slice(0,7)+'…':g.name,fs=i===mi||wsel===g.id?13:11.5,w=[...t].reduce((n,c)=>n+(c.charCodeAt(0)>255?fs:fs*.58),0)+8,x=X(i),y=Y(i)+NR(i)+fs+2;
+    if(!fits(x-w/2,y-fs,x+w/2,y+4))continue;placed.push([x-w/2,y-fs,x+w/2,y+4]);
+    lh+=`<text x="${x}" y="${y}" text-anchor="middle" font-size="${fs}" font-weight="${i===mi||wsel===g.id?700:500}" fill="${i===mi?'#f6e6bd':wsel===g.id?'#ffd0e6':'#dfe2ff'}" stroke="#080b26" stroke-width="3" paint-order="stroke" pointer-events="none">${esc(t)}</text>`}
+  s.innerHTML=h+lh;
+  $('#wclu').innerHTML=hulls.map(hb=>`<span><i style="background:${hb.col};width:10px;height:10px;border-radius:50%"></i>${esc(hb.c)} ${hb.m}</span>`).join('')+'<span>圓點越大＝人脈越多</span>';
+  const zb=$('#wz0');if(zb)zb.hidden=WV.k<=1.01&&!WV.x&&!WV.y;
   const info=$('#webinfo');
-  if(!wsel){const n=E.filter(e=>e.a.id===me.id||e.b.id===me.id).length;info.innerHTML=`<p class="hint">全場共 ${E.length} 條合作連結，你身上有 ${n} 條。圓圈裡是賓客姓氏，金色是你，粗外框是已收藏。</p>`;return}
-  const g=all.find(x=>x.id===wsel),links=E.filter(e=>e.a.id===wsel||e.b.id===wsel).map(e=>e.a.id===wsel?e.b:e.a);
-  info.innerHTML=(g.id===me.id?`<p class="hint">這是你，有 ${links.length} 條合作連結。</p>`:person(g,{short:1,fit:[g.offer.filter(hit(me.seek)).join('、'),me.offer.filter(hit(g.seek)).join('、')].some(Boolean)?`對方能給你「${esc(g.offer.filter(hit(me.seek)).join('、')||'—')}」；你能給對方「${esc(me.offer.filter(hit(g.seek)).join('、')||'—')}」`:''}))+`<p class="k">與 ${links.length} 位賓客有合作契合</p><div class="chips">${links.map(x=>`<button type="button" class="chip" data-node="${x.id}">${esc(x.id===me.id?'我':x.name)}・${esc(x.ind)}</button>`).join('')}</div>`;
+  if(!wsel){const n=adj[mi].length;info.innerHTML=`<p class="hint">${E.length<10?'賓客陸續填好「我能提供／我正在尋找」後，連結會一條條長出來。':''}全場共 ${E.length} 條合作契合，圖上每人只畫最契合的 ${WTOP} 條（線越粗越契合）。你有 ${n} 條，點任一位賓客看完整連結。雙指或 Ctrl＋滾輪縮放、拖曳移動。</p>`;return}
+  const gi=ix.get(wsel),g=A[gi],links=adj[gi].slice().sort((a,b)=>b.sc-a.sc).map(e=>e.i===gi?e.b:e.a);
+  info.innerHTML=(g.id===me.id?`<p class="hint">這是你，有 ${links.length} 條合作連結。</p>`:person(g,{short:1,fit:[g.offer.filter(hit(me.seek)).join('、'),me.offer.filter(hit(g.seek)).join('、')].some(Boolean)?`對方能給你「${esc(g.offer.filter(hit(me.seek)).join('、')||'—')}」；你能給對方「${esc(me.offer.filter(hit(g.seek)).join('、')||'—')}」`:''}))+`<p class="k">與 ${links.length} 位賓客有合作契合（由高到低）</p><div class="chips">${links.map(x=>`<button type="button" class="chip" data-node="${x.id}">${esc(x.id===me.id?'我':x.name)}・${esc(guessInd(x))}</button>`).join('')}</div>`;
 }
+const wreq=()=>{if(!wraf)wraf=requestAnimationFrame(()=>{wraf=0;drawWeb()})};
+function wclamp(){const s=$('#websvg'),W=s.clientWidth,H=s.clientHeight,mx=W*WV.k/2,my=H*WV.k/2;WV.x=Math.max(-mx,Math.min(mx,WV.x));WV.y=Math.max(-my,Math.min(my,WV.y));s.style.touchAction=WV.k>1.01?'none':'pan-y'}
+function wzoom(f,px,py){const s=$('#websvg'),W=s.clientWidth,H=s.clientHeight;if(px==null){px=W/2;py=H/2}
+  const k=Math.max(1,Math.min(6,WV.k*f));f=k/WV.k;WV.x=px-W/2-(px-W/2-WV.x)*f;WV.y=py-H/2-(py-H/2-WV.y)*f;WV.k=k;if(k<=1.001){WV.k=1;WV.x=WV.y=0}wclamp();wreq()}
+// 把某位賓客移到畫面中央（從下方名單點選時）
+function wfocus(id){if(!WL||!WL.ix.has(id))return;const s=$('#websvg'),W=s.clientWidth,H=s.clientHeight,{P,box}=WL,i=WL.ix.get(id),bw=box.x1-box.x0,bh=box.y1-box.y0,pad=W<420?14:24,s0=Math.min((W-pad*2)/bw,(H-pad*2-18)/bh,2.2),k=Math.max(WV.k,1.8);
+  const to={k,x:-(P[i].x-(box.x0+bw/2))*s0*k,y:-(P[i].y-(box.y0+bh/2))*s0*k-9},fr={...WV},t0=performance.now(),me_=++wtw;
+  const st=t=>{if(me_!==wtw)return;const u=Math.min(1,(t-t0)/320),e=1-Math.pow(1-u,3);WV.k=fr.k+(to.k-fr.k)*e;WV.x=fr.x+(to.x-fr.x)*e;WV.y=fr.y+(to.y-fr.y)*e;wclamp();drawWeb();if(u<1)requestAnimationFrame(st)};requestAnimationFrame(st)}
 const webRO=new ResizeObserver(()=>drawWeb());webRO.observe($('#web'));
+{const s=$('#websvg'),pt=new Map();let pan=null,pin=null;
+ const xy=e=>{const b=s.getBoundingClientRect();return {x:e.clientX-b.left,y:e.clientY-b.top}};
+ s.addEventListener('pointerdown',e=>{pt.set(e.pointerId,xy(e));wmoved=false;wtw++;
+   if(pt.size===1){const p=xy(e);pan={x:p.x,y:p.y,ox:WV.x,oy:WV.y,touch:e.pointerType!=='mouse'}}
+   else if(pt.size===2){const [a,b]=[...pt.values()];pin={d:Math.hypot(a.x-b.x,a.y-b.y)||1,k:WV.k};pan=null}});
+ s.addEventListener('pointermove',e=>{
+   if(!pt.has(e.pointerId)){if(e.pointerType==='mouse'){const n=e.target.closest('[data-node]'),v=n?n.dataset.node:null;if(v!==whov){whov=v;wreq()}}return}
+   pt.set(e.pointerId,xy(e));
+   if(pin&&pt.size===2){const [a,b]=[...pt.values()],d=Math.hypot(a.x-b.x,a.y-b.y);wmoved=true;wzoom(pin.k*d/pin.d/WV.k,(a.x+b.x)/2,(a.y+b.y)/2);return}
+   if(pan){const p=xy(e),dx=p.x-pan.x,dy=p.y-pan.y;if(Math.hypot(dx,dy)>5)wmoved=true;if(wmoved&&(!pan.touch||WV.k>1.01)){if(!s.hasPointerCapture(e.pointerId))s.setPointerCapture(e.pointerId);WV.x=pan.ox+dx;WV.y=pan.oy+dy;wclamp();wreq()}}});
+ const up=e=>{pt.delete(e.pointerId);if(pt.size<2)pin=null;if(!pt.size)pan=null};
+ s.addEventListener('pointerup',up);s.addEventListener('pointercancel',up);
+ s.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&whov!=null){whov=null;wreq()}});
+ s.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();const p=xy(e);wzoom(Math.exp(-e.deltaY*.0035),p.x,p.y)},{passive:false});
+ s.addEventListener('dblclick',e=>{e.preventDefault();const p=xy(e);wzoom(1.8,p.x,p.y)});
+}
 document.addEventListener('click',e=>{
-  const n=e.target.closest('[data-node]');if(n){wsel=wsel===n.dataset.node&&n.tagName!=='BUTTON'?null:n.dataset.node;drawWeb();return}
+  if(e.target.closest('#websvg')&&wmoved){wmoved=false;return}
+  const z=e.target.closest('[data-wz]');if(z){const v=z.dataset.wz;if(v==='0'){wtw++;WV={k:1,x:0,y:0};wclamp();drawWeb()}else wzoom(v==='+'?1.5:1/1.5);return}
+  const n=e.target.closest('[data-node]');if(n){const btn=n.tagName==='BUTTON';wsel=wsel===n.dataset.node&&!btn?null:n.dataset.node;drawWeb();if(btn&&wsel)wfocus(wsel);return}
+  if(e.target.closest('#websvg')&&wsel){wsel=null;drawWeb();return}
   const f=e.target.closest('[data-wf]');if(f){wf=f.dataset.wf;wsel=null;$$('#wf [data-wf]').forEach(b=>b.setAttribute('aria-pressed',b===f));drawWeb()}
 });
 $('#websvg').addEventListener('keydown',e=>{const n=e.target.closest('[data-node]');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();n.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
