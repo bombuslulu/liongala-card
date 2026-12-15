@@ -1,7 +1,7 @@
 // 大獅之夜：Firebase 資料層（打包成 public/fb.js，掛在 window.FB）
 import { initializeApp } from 'firebase/app';
-import { getAuth, connectAuthEmulator, signInAnonymously, signInWithCredential, signInWithEmailAndPassword, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
-import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, serverTimestamp, writeBatch, Timestamp, arrayUnion } from 'firebase/firestore';
+import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserPopupRedirectResolver, connectAuthEmulator, signInAnonymously, signInWithCredential, signInWithEmailAndPassword, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, serverTimestamp, writeBatch, Timestamp, arrayUnion } from 'firebase/firestore/lite';
 
 // 報到碼：工作人員產生，賓客掃 QR 或輸入即可報到（避開 0/O、1/I 等易混字）
 const JC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -9,7 +9,8 @@ const newJoinCode = () => 'J' + [...crypto.getRandomValues(new Uint8Array(5))].m
 import config from './config.js';
 
 const app = initializeApp(config);
-const auth = getAuth(app);
+// 不預載 Google 登入彈窗元件（賓客用不到，省一次連線）；後台按 Google 登入時才載入
+const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
 const db = getFirestore(app);
 const EMU = config.projectId.startsWith('demo-');
 if (config.projectId.startsWith('demo-') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
@@ -50,8 +51,8 @@ const FB = {
   async cards() {
     await ready();
     const out = [];
-    for (const sh of SHARDS) {
-      const s = await getDoc(doc(db, 'dir', sh));
+    const snaps = await Promise.all(SHARDS.map(sh => getDoc(doc(db, 'dir', sh))));
+    for (const s of snaps) {
       if (!s.exists()) continue;
       const d = s.data();
       for (const [k, v] of Object.entries(d)) if (v && typeof v === 'object' && !(v instanceof Timestamp)) out.push({ id: k, ...v });
@@ -97,7 +98,7 @@ const FB = {
   async adminSignIn(user, pw) {
     if (EMU && user && !pw) await signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub: user, email: user, email_verified: true })));
     else if (user && pw) { const u = String(user).trim().toLowerCase(); await signInWithEmailAndPassword(auth, u.includes('@') ? u : u + '@admin.liongala', pw); }
-    else await signInWithPopup(auth, new GoogleAuthProvider());
+    else await signInWithPopup(auth, new GoogleAuthProvider(), browserPopupRedirectResolver);
     return auth.currentUser;
   },
   async adminSignOut() { await signOut(auth); readyP = null; },
