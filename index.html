@@ -172,6 +172,60 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
 .fold>summary::-webkit-details-marker{display:none}.fold>summary::after{content:"展開 ▾";font-size:13px;color:var(--gold)}.fold[open]>summary::after{content:"收起 ▴"}
 .mscroll{max-height:min(58vh,520px);overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-radius:14px}.mscroll .map{margin-top:10px}
 @media(max-width:420px){.nav b{font-size:13px}.nav small{font-size:10px}.map .t{font-size:11px}}
+/* 電腦版（≥1024px）：上方導覽列、多欄版面、大座位圖與生態網；手機維持原樣 */
+.nbrand{display:none}
+@media(min-width:1024px){
+html{scroll-padding-top:100px}
+body{padding:84px 0 0}
+.nav{top:0;bottom:auto;border-top:0;border-bottom:1px solid var(--line);background:rgba(8,11,38,.9)}
+.nav .in2{max-width:1280px;height:72px;padding:0 32px;display:flex;align-items:center;gap:4px}
+.nbrand{display:flex;flex-direction:column;justify-content:center;margin-right:auto;line-height:1.25}
+.nbrand b{font:700 19px "Noto Serif TC",serif;color:var(--gold2);letter-spacing:.04em}
+.nbrand span{font-size:12px;color:var(--mute);letter-spacing:.08em}
+.nav button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;transition:background .2s,color .2s}
+.nav button small{display:none}
+.nav b{font-size:15px}
+.nav button svg{width:19px;height:19px}
+.nav button:hover{color:var(--gold2);background:rgba(230,201,138,.08)}
+.nav button[aria-current=true]{color:#1a1440;background:var(--gold)}
+.nav button[aria-current=true] b{font-weight:700}
+.top{display:none}
+.toast{bottom:36px}
+.wrap{max-width:1280px;padding:0 32px}
+.card{padding:26px 28px}
+.hero{max-width:1280px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center;gap:8px 40px;padding:8px 32px 0}
+.kv{border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.kv::after{display:none}
+.brand{margin:0;text-align:left;padding:0}
+.brand h1{font-size:clamp(30px,3vw,44px);margin:14px 0 12px}
+.brand p{font-size:16px}
+/* 共用：左資訊、右座位圖 */
+#gate .wrap,#v-home{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0 32px;align-items:start}
+#gate .wrap>*,#v-home>*{grid-column:1}
+#gate .wrap>.seatcard,#v-home>.seatcard{grid-column:2;grid-row:1/span 5;position:sticky;top:92px}
+#gate .wrap>.pw,#gate .wrap>.contact{grid-column:1/-1}
+.seatcard .fold>summary{display:none}
+.seatcard .mscroll{max-height:calc(100vh - 260px)}
+.seatcard .map .t{font-size:13px}
+/* 人脈清單：多欄卡片 */
+#mates,#all,#recs,#saves{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;align-items:start}
+#recs,#saves{grid-template-columns:minmax(0,1fr)}
+#mates>.hint,#all>.hint,#recs>.hint,#saves>.hint{grid-column:1/-1;margin:0}
+#mates .p,#all .p,#recs .p{border:1px solid var(--line);border-radius:14px;padding:14px 18px;background:rgba(255,255,255,.03);transition:border-color .2s}
+#mates .p:hover,#all .p:hover,#recs .p:hover{border-color:var(--gold)}
+#homeMates{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px}
+#homeMates .p{border-top:0}
+#v-explore .in{max-width:640px}
+/* 智能媒合：推薦在左、生態網在右放大 */
+#v-match{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:0 28px;align-items:start}
+#v-match>.vip{grid-column:1/-1}
+.web{max-height:none;max-width:860px}
+/* 我的資料卡：表單在左、收藏在右 */
+#v-card{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:0 28px;align-items:start}
+#v-card>.card:last-child{position:sticky;top:92px;max-height:calc(100vh - 110px);overflow:auto}
+.vip{padding:20px 26px}
+.imgbox img{max-width:1200px}
+}
 </style>
 </head>
 <body>
@@ -207,7 +261,7 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
       <p class="hint">報到完成後，這支手機就會綁定你的資料，之後只有這支手機能修改。報到與填寫個人介紹是分開的，先報到就能看桌次、直接入場。</p>
       <div class="row" style="margin-top:12px"><button type="button" class="btn ghost sm" id="demo">以示範賓客體驗</button></div>
     </form>
-    <div class="card">
+    <div class="card seatcard">
       <h2>現場桌次配置圖</h2>
       <p class="hint" style="margin:0">大直典華・合翼廳 60 桌。點任一桌可看這桌的賓客，報到後會標出你的桌位。</p>
       <details class="fold" id="gfold"><summary>60 桌配置圖</summary>
@@ -247,7 +301,7 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
         <p class="hint" style="margin:6px 0 0">公司、職稱、能提供的資源、正在找的合作，讓大家更快認識你</p>
       </div>
       <button type="button" class="vip" data-egg><span class="ic">✦</span><span><span class="a">賓客限定・專屬體驗</span><br><span class="b">SENZFOR 大獅之夜專屬體驗版</span><br><span class="c">會議 → 知識 → Agent，一條企業成長路徑</span></span><span class="go">→</span></button>
-      <div class="card">
+      <div class="card seatcard">
         <h2>桌次位置</h2>
         <details class="fold" id="hfold"><summary>我的桌位圖</summary>
         <div class="mscroll"><div class="map" id="map"></div></div>
@@ -326,6 +380,7 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
 </section>
 <!-- 底部分頁：報到前也顯示（首頁＝報到頁、全場探索可直接看；其他分頁需先報到） -->
 <nav class="nav" aria-label="主選單"><div class="in2">
+    <div class="nbrand"><b>大獅之夜 THE LION GALA</b><span>SENZFOR × 大獅之夜 AI 智能報到暨闊界整合系統</span></div>
     <button data-go="home" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-7 9 7v9H3z"/></svg><b>首頁</b><small>桌次</small></button>
     <button data-go="mates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="5"/><circle cx="12" cy="3" r="1.5"/><circle cx="21" cy="12" r="1.5"/><circle cx="3" cy="12" r="1.5"/><circle cx="12" cy="21" r="1.5"/></svg><b>同桌人脈</b><small>認識同桌</small></button>
     <button data-go="explore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></svg><b>全場探索</b><small>跨桌搜尋</small></button>
@@ -882,6 +937,8 @@ document.addEventListener('click',e=>{
 });
 $('#websvg').addEventListener('keydown',e=>{const n=e.target.closest('[data-node]');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();n.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
 }
+// 電腦版：座位圖直接展開；視窗大小改變時重畫生態網
+{const dq=matchMedia('(min-width:1024px)'),dk=()=>{if(dq.matches)['#gfold','#hfold'].forEach(k=>{const d=document.querySelector(k);if(d)d.open=true})};dk();dq.addEventListener?.('change',()=>{dk();try{drawWeb()}catch(e){}})}
 </script>
 </body>
 </html>
