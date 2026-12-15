@@ -202,16 +202,22 @@ body{padding:84px 0 0}
 .nav button:hover{color:var(--gold2);background:rgba(230,201,138,.08)}
 .nav button[aria-current=true]{color:#1a1440;background:var(--gold)}
 .nav button[aria-current=true] b{font-weight:700}
-.top{display:none}
+/* 主視覺：電腦版也用大圖（kv-wide.jpg 只在電腦版載入） */
+body::before{background:linear-gradient(180deg,rgba(8,11,38,.86),rgba(8,11,38,.95) 50%,var(--bg)),url(kv.jpg?v=20261215f) center top/cover no-repeat,var(--bg)}
+.top{position:relative;max-width:1216px;height:280px;margin:20px auto 24px;padding:0 44px 34px;display:flex;align-items:flex-end;gap:16px;border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.45);background:linear-gradient(90deg,#080b26 45%,rgba(8,11,38,0) 68%),url(kv.jpg?v=20261215f) right -20px top 38%/720px auto no-repeat,#080b26}
+.top #lion2{position:absolute;right:200px;top:0;width:220px;height:100%;opacity:0}
+.top .tt{font-size:30px;text-shadow:0 2px 20px rgba(0,0,0,.6)}
+.top .ts{font-size:15px;color:var(--ink);text-shadow:0 1px 10px rgba(0,0,0,.7)}
 .toast{bottom:36px}
 .wrap{max-width:1280px;padding:0 32px}
 .card{padding:26px 28px}
-.hero{max-width:1280px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center;gap:8px 40px;padding:8px 32px 0}
-.kv{border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.hero{max-width:1280px;padding:12px 32px 0}
+.kv{aspect-ratio:auto;height:clamp(440px,66vh,676px);background:url(kv-wide.jpg?v=20261215g) center 45%/cover;border-radius:24px;overflow:hidden;border:1px solid var(--line);box-shadow:0 24px 70px rgba(0,0,0,.5)}
 .kv::after{display:none}
-.brand{margin:0;text-align:left;padding:0}
-.brand h1{font-size:clamp(30px,3vw,44px);margin:14px 0 12px}
-.brand p{font-size:16px}
+.lionhit{left:40%;width:20%}
+.brand{margin:22px 0 6px;text-align:center;padding:0 24px}
+.brand h1{font-size:clamp(30px,2.8vw,42px);margin:10px 0 8px}
+.brand p{font-size:16px;color:var(--ink)}
 /* 共用：左資訊、右座位圖 */
 #gate .wrap,#v-home{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0 32px;align-items:start}
 #gate .wrap>*,#v-home>*{grid-column:1}
