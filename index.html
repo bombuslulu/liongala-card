@@ -39,6 +39,8 @@ button{cursor:pointer}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin:18px 0;backdrop-filter:blur(8px)}
 .card h2{font-size:22px;color:var(--gold2);margin-bottom:10px}
 .lbl{font-size:13px;color:var(--mute);margin:0 0 4px}
+.lbl:has(.hid){display:flex;justify-content:space-between;align-items:center;gap:8px}.hid{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--mute);cursor:pointer;white-space:nowrap}.hid input{width:18px;height:18px;margin:0}
+.in.private{opacity:.6;border-style:dashed}
 .in{width:100%;min-height:48px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(8,11,38,.7);font-size:16px}
 textarea.in{min-height:80px;resize:vertical}
 .btn{min-height:48px;padding:10px 20px;border-radius:999px;border:0;background:linear-gradient(180deg,#f3dfa9,#c9a55c);color:#1a1440;font-weight:700;font-size:16px}
@@ -84,6 +86,13 @@ button.chip[aria-pressed=true]{background:var(--gold);color:#1a1440;border-color
 .bar{grid-column:1/-1;height:4px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent) 0 0/40% 100% no-repeat,rgba(255,255,255,.08);animation:barm 1.2s linear infinite}
 @keyframes barm{from{background-position:-40% 0,0 0}to{background-position:140% 0,0 0}}
 #scanRes{grid-column:1/-1;display:grid;gap:4px}
+.cam{position:fixed;inset:0;z-index:90;background:#000;display:flex;flex-direction:column}.cam[hidden]{display:none}
+.cam video{flex:1;min-height:0;width:100%;object-fit:cover;background:#000}
+.cam .frame{position:absolute;left:6%;right:6%;top:50%;aspect-ratio:1.75;transform:translateY(-60%);border:2px solid rgba(230,201,138,.9);border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.35);pointer-events:none}
+.cam .tip{position:absolute;top:max(16px,env(safe-area-inset-top));left:0;right:0;text-align:center;color:#fff;font-size:15px;text-shadow:0 1px 4px #000}
+.cam .ctl{display:flex;align-items:center;justify-content:space-around;padding:18px 16px calc(18px + env(safe-area-inset-bottom));background:#000}
+.cam .shut{width:74px;height:74px;border-radius:50%;border:5px solid #fff;background:var(--gold2);padding:0}
+.cam .cx{background:none;border:0;color:#fff;font-size:16px;min-width:72px;min-height:44px}
 .sr{display:grid;grid-template-columns:7.5em minmax(0,1fr);align-items:center;gap:8px;font-size:14px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.03);color:var(--mute)}
 .sr b{font-weight:500;overflow-wrap:anywhere}.sr .ocrtx{min-height:36px;padding:4px 8px;font-size:15px}
 .sr.on{background:rgba(230,201,138,.12);color:var(--ink)}.sr.on span::before{content:"✓ ";color:var(--ok)}
@@ -298,20 +307,21 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
         <p class="hint" style="margin:-4px 0 10px">沒有名片也沒關係，直接填寫就好。填好「我能提供」和「我正在尋找」，智能媒合就會幫你推薦合作對象。</p>
         <div class="scan" id="scanBox"><div class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3"/><rect x="7" y="8" width="10" height="8" rx="1"/></svg></div>
           <div><b>有紙本名片？掃描自動帶入</b><p>拍照或上傳名片，系統會讀出名片文字，自動填好公司／品牌、職稱、手機、Email 與網址。</p>
-          <div style="display:flex;flex-wrap:wrap;gap:8px"><label class="btn sm" style="display:inline-flex;align-items:center" for="scanIn">📷 拍照名片</label><label class="btn sm ghost" style="display:inline-flex;align-items:center" for="scanUp">🖼 上傳名片照片</label></div><input type="file" id="scanIn" accept="image/*" capture="environment" hidden><input type="file" id="scanUp" accept="image/*" hidden>
+          <div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn sm" style="display:inline-flex;align-items:center" id="camBtn">📷 拍照名片</button><label class="btn sm ghost" style="display:inline-flex;align-items:center" for="scanUp">🖼 上傳名片照片</label></div><input type="file" id="scanIn" accept="image/*" capture="environment" hidden>
+<div class="cam" id="cam" hidden role="dialog" aria-label="拍攝名片"><video id="camV" playsinline muted autoplay></video><div class="frame"></div><p class="tip">把名片放進框內，按下快門</p><div class="ctl"><button type="button" class="cx" id="camX">取消</button><button type="button" class="shut" id="camS" aria-label="拍照"></button><button type="button" class="cx" id="camU">改用相簿</button></div></div><input type="file" id="scanUp" accept="image/*" hidden>
           <p class="hint" id="scanMsg" role="status" style="margin:8px 0 0"></p></div></div>
         <p class="lbl">姓名</p><input class="in" id="f-name" readonly aria-readonly="true" style="opacity:.75"><p class="hint" style="margin:4px 0 0">姓名依報到名單顯示，不會被名片內容取代；如需更正請洽現場服務台。</p>
-        <p class="lbl" style="margin-top:10px">公司／品牌</p><input class="in" id="f-brand">
-        <p class="lbl" style="margin-top:10px">職稱／身分</p><input class="in" id="f-title">
-        <p class="lbl" style="margin-top:10px">手機號碼</p><input class="in" id="f-ph" type="tel" inputmode="tel" autocomplete="tel" placeholder="例如：0912-345-678">
-        <p class="lbl" style="margin-top:10px">Email</p><input class="in" id="f-em" type="email" inputmode="email" autocomplete="email" placeholder="例如：name@company.com">
+        <p class="lbl" style="margin-top:10px"><span>公司／品牌</span><label class="hid"><input type="checkbox" data-hide="brand"> 不顯示</label></p><input class="in" id="f-brand">
+        <p class="lbl" style="margin-top:10px"><span>職稱／身分</span><label class="hid"><input type="checkbox" data-hide="title"> 不顯示</label></p><input class="in" id="f-title">
+        <p class="lbl" style="margin-top:10px"><span>手機號碼</span><label class="hid"><input type="checkbox" data-hide="ph"> 不顯示</label></p><input class="in" id="f-ph" type="tel" inputmode="tel" autocomplete="tel" placeholder="例如：0912-345-678">
+        <p class="lbl" style="margin-top:10px"><span>Email</span><label class="hid"><input type="checkbox" data-hide="em"> 不顯示</label></p><input class="in" id="f-em" type="email" inputmode="email" autocomplete="email" placeholder="例如：name@company.com">
         <p class="lbl" style="margin-top:10px">所屬產業</p><select class="in" id="f-ind"></select>
         <input class="in" id="f-ind2" placeholder="請輸入你的產業，例如：醫療美學、建築營造" maxlength="12" aria-label="自行填寫產業" style="margin-top:8px" hidden>
-        <p class="lbl" style="margin-top:10px">一句話介紹</p><textarea class="in" id="f-bio"></textarea>
+        <p class="lbl" style="margin-top:10px"><span>一句話介紹</span><label class="hid"><input type="checkbox" data-hide="bio"> 不顯示</label></p><textarea class="in" id="f-bio"></textarea>
         <p class="lbl" style="margin-top:14px">我能提供（點選標籤）</p><div class="chips" id="f-offer"></div>
         <p class="lbl" style="margin-top:10px">我正在尋找</p><div class="chips" id="f-seek"></div>
-        <p class="lbl" style="margin-top:10px">官網／IG／LinkedIn（選填，雙方同意後才交換）</p><input class="in" id="f-link">
-        <label class="row" style="margin-top:12px;font-size:15px"><input type="checkbox" id="f-pub" style="width:22px;height:22px"> 同意公開於同桌與全場名錄</label>
+        <p class="lbl" style="margin-top:10px"><span>官網／IG／LinkedIn（選填，雙方同意後才交換）</span><label class="hid"><input type="checkbox" data-hide="link"> 不顯示</label></p><input class="in" id="f-link">
+        <label class="row" style="margin-top:12px;font-size:15px"><input type="checkbox" id="f-pub" style="width:22px;height:22px"> 同意公開於同桌與全場名錄</label><p class="hint" style="margin:4px 0 0">勾「不顯示」的欄位只存在這支手機，其他賓客看不到，也不會上傳。</p>
         <div class="row" style="margin-top:14px"><button class="btn" type="submit">儲存我的資料卡</button><span class="hint" id="saved" style="margin:0"></span></div>
       </form>
       <div class="card"><h2>已收藏的人脈</h2><div id="saves"></div></div>
@@ -577,6 +587,10 @@ function addTag(el){const box=$(el),inp=box.querySelector('.addtag input'),v=inp
   if(ex)ex.setAttribute('aria-pressed','true');else{const b=document.createElement('button');b.type='button';b.className='chip';b.dataset.tag=v;b.setAttribute('aria-pressed','true');b.textContent=v;box.querySelector('.addtag').before(b)}
   inp.value='';inp.focus()}
 function renderTblLock(){$('#f-tbl').innerHTML=`<span><small>您的桌號（由主辦單位安排）</small><br><b>${esc(tlabel(me))}</b></span><small>🔒 無法自行修改</small>`}
+const PRIV=['brand','title','ph','em','bio','link'],PEL={brand:'#f-brand',title:'#f-title',ph:'#f-ph',em:'#f-em',bio:'#f-bio',link:'#f-link'};
+const privGet=()=>me?ls.get('priv_'+me.id,{}):{};
+function privUI(){for(const k of PRIV){const on=$(`[data-hide="${k}"]`).checked;$(PEL[k]).classList.toggle('private',on)}}
+document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('[data-hide]'))privUI()});
 function renderCard(){
   renderTblLock();
   $('#f-name').value=me.name;$('#f-brand').value=me.brand;$('#f-title').value=me.title;$('#f-bio').value=me.bio;$('#f-link').value=me.link||'';$('#f-ph').value=me.ph||'';$('#f-em').value=me.em||'';$('#f-pub').checked=me.pub;
@@ -584,12 +598,14 @@ function renderCard(){
   $('#f-ind').innerHTML=IND.map(i=>`<option${i===me.ind?' selected':''}>${i}</option>`).join('')+`<option value="${OTHER}"${cu?' selected':''}>其他（自行填寫）</option>`;
   $('#f-ind2').hidden=!cu;$('#f-ind2').value=cu?me.ind:'';
   tagBox('#f-offer',me.offer);tagBox('#f-seek',me.seek);
+  {const pv=privGet();for(const k of PRIV){const h=k in pv;$(`[data-hide="${k}"]`).checked=h;if(h)$(PEL[k]).value=pv[k]}privUI()}
 }
 function renderSaves(){const l=G.filter(g=>saves.has(g.id));$('#saves').innerHTML=l.map(g=>person(g,{short:1})).join('')||'<p class="hint">在同桌或全場名錄按「☆ 收藏」，活動後可回顧並交換名片。</p>'}
 $('#cardForm').addEventListener('submit',e=>{e.preventDefault();clearScan();
   const pick=el=>$$(el+' [aria-pressed=true]').map(b=>b.dataset.tag);
   Object.assign(me,{brand:$('#f-brand').value.trim(),title:$('#f-title').value.trim(),ind:$('#f-ind').value===OTHER?($('#f-ind2').value.trim()||'其他'):$('#f-ind').value,bio:$('#f-bio').value.trim(),link:$('#f-link').value.trim(),ph:$('#f-ph').value.trim(),em:$('#f-em').value.trim(),pub:$('#f-pub').checked,offer:pick('#f-offer'),seek:pick('#f-seek')});
   const {name,brand,title,ind,bio,link,ph,em,pub,offer,seek}=me,card={name,brand,title,ind,bio,link,ph,em,pub,offer,seek};
+  {const pv={};for(const k of PRIV)if($(`[data-hide="${k}"]`).checked){pv[k]=card[k]||'';card[k]=''}ls.set('priv_'+me.id,pv)}
   if(DEMO){ls.set('me_'+me.id,card);render();$('#saved').textContent='已儲存，媒合推薦已更新';toast('已儲存');return}
   const btn=e.submitter||$('#cardForm button[type=submit]');btn.disabled=true;$('#saved').textContent='儲存中…';
   FB.saveCard(me.id,card).then(()=>{const g=G.find(x=>x.id===me.id);if(g)Object.assign(g,card);render();$('#saved').textContent='已儲存，全場都看得到更新';toast('已儲存')},
@@ -710,12 +726,25 @@ async function runOCR(file,res,say){
   res.querySelectorAll('.ocrsel').forEach(s=>s.addEventListener('change',()=>{const l=lines[+s.dataset.line].t,k=s.value;s.closest('.sr').classList.toggle('on',!!k);if(k==='bio'){const b=$('#f-bio');b.value=(b.value?b.value+' ':'')+l;applyField('bio',b.value)}else if(k)applyField(k,l)}));
 }
 
-document.querySelectorAll('label[for=scanIn],label[for=scanUp]').forEach(l=>l.addEventListener('click',()=>{getSampler().then(s=>{if(!s)getOCR().catch(()=>{})})}));
+document.querySelectorAll('#camBtn,label[for=scanUp]').forEach(l=>l.addEventListener('click',()=>{getSampler().then(s=>{if(!s)getOCR().catch(()=>{})})}));
 $('#scanUp').addEventListener('change',e=>onScan(e));
 $('#scanIn').addEventListener('change',e=>onScan(e));
 function clearScan(){$('#scanBox').querySelectorAll('.scanimg,#scanRes,.bar').forEach(x=>x.remove());$('#scanMsg').textContent=''}
-async function onScan(e){
-  const f=e.target.files[0];e.target.value='';if(!f)return;
+let camStream=null;
+function camStop(){if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}$('#cam').hidden=true;document.body.style.overflow=''}
+async function camOpen(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('#scanIn').click();return}
+  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}
+  catch(err){console.warn(err);toast(err&&err.name==='NotAllowedError'?'請允許使用相機，或改用「上傳名片照片」':'無法開啟相機，改用系統拍照');if(!(err&&err.name==='NotAllowedError'))$('#scanIn').click();return}
+  const v=$('#camV');v.srcObject=camStream;$('#cam').hidden=false;document.body.style.overflow='hidden';try{await v.play()}catch(e){}
+}
+document.body.appendChild($('#cam'));$('#camBtn').addEventListener('click',camOpen);
+$('#camX').addEventListener('click',camStop);
+$('#camU').addEventListener('click',()=>{camStop();$('#scanUp').click()});
+$('#camS').addEventListener('click',()=>{const v=$('#camV');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+  camStop();c.toBlob(b=>{if(b)scanFile(new File([b],'card.jpg',{type:'image/jpeg'}))},'image/jpeg',.92)});
+function onScan(e){const f=e.target.files[0];e.target.value='';if(f)scanFile(f)}
+async function scanFile(f){
   const msg=$('#scanMsg'),box=$('#scanBox');box.querySelectorAll('.scanimg,#scanRes,.bar').forEach(x=>x.remove());
   const wrap=document.createElement('div');wrap.className='scanimg';const im=new Image();im.alt='已上傳的名片';im.src=URL.createObjectURL(f);wrap.appendChild(im);
   const bar=document.createElement('div');bar.className='bar';const res=document.createElement('div');res.id='scanRes';
