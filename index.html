@@ -372,7 +372,7 @@ button.t:hover{border-color:var(--gold);color:var(--gold2)}
 <div class="toast" id="toast"></div>
 <div class="imgbox" id="imgbox" hidden role="dialog" aria-label="現場桌次原圖"><p>合翼廳 60 桌・可放大查看</p><button type="button" class="x" data-imgclose aria-label="關閉">✕</button><img alt="大直典華合翼廳 60 桌現場配置圖" data-src="seatmap.jpg"></div>
 
-<script src="fb.js"></script>
+<script src="fb.js?v=20261215c"></script>
 <script>
 {
 const IND=['品牌消費','科技 AI','行銷顧問','內容創作','電商零售','餐飲食品','金融投資','教育知識','設計創意','企業服務'];
@@ -429,7 +429,7 @@ async function checkin(g,code){
   $('#err').textContent='確認中，請稍候幾秒…';const list=sibs(g);
   let x;try{x=await claimAny(list,code)}catch(e){console.warn(e);$('#err').textContent='網路不穩，請再試一次';return}
   if(x.r==='other'){$('#err').textContent=ALL_TAKEN(list.length);return}
-  if(x.r==='bad'){if(code==='open'){$('#err').textContent='這位賓客的報到資料尚未開放，請洽現場報到處協助。'}else if(pend.length||code){$('#err').textContent='資料不符，請再確認一次，或洽現場報到處'}else askVerify(list);return}
+  if(x.r==='bad'){if(pend.length||code){$('#err').textContent='資料不符，請再確認一次，或洽現場報到處'}else askVerify(list);return}
   $('#err').textContent='';$('#vf').hidden=true;pend=[];enter(x.g);
 }
 function enter(g){
@@ -453,7 +453,8 @@ async function joinIn(id,code){
   $('#err').textContent=x.r==='other'?OTHER_MSG:'這個報到碼已失效，請洽現場報到處重新產生';return true}
 let pend=[];
 const OTHER_MSG='這個名字已在另一支手機完成報到。若那不是你，請到現場報到處，由工作人員協助轉移。';
-function askVerify(list){pend=list;$('#vf').hidden=false;$('#vq').value='';$('#err').textContent='';setTimeout(()=>$('#vq').focus(),50)}
+const VF_TXT='為保護你的資料，請輸入報名手機的末四碼、票號，或工作人員給你的報到碼';
+function askVerify(list,staff){pend=list;$('#vfl').textContent=staff?'這個名字沒有登記手機，請到現場報到處，由工作人員出示報到 QR 讓你掃描（或輸入工作人員給你的報到碼）':VF_TXT;$('#vf').hidden=false;$('#vq').value='';$('#err').textContent='';setTimeout(()=>$('#vq').focus(),50)}
 function showPick(list,code){
   const grp=[],seen=new Map();for(const g of list){const k=g.name+'|'+g.t+'|'+(g.main?1:0);if(seen.has(k))seen.get(k).n++;else{const o={g,n:1};seen.set(k,o);grp.push(o)}}
   $('#pick').innerHTML=`<p class="lbl" style="margin-top:12px">找到 ${list.length} 位，請點選你的名字</p>`+grp.slice(0,30).map(({g,n})=>`<button type="button" class="pk" data-pick="${esc(g.id)}"><b>${esc(g.name)}</b><span>${tlabel(g)}${n>1?`・共 ${n} 位`:''}</span></button>`).join('')+(grp.length>30?'<p class="hint">結果太多，請多打幾個字</p>':'')+(grp.some(o=>o.n>1)?'<p class="hint">同一個名稱有多個座位時，點一次就會幫你分配一個還沒報到的座位。</p>':'');
@@ -464,7 +465,7 @@ async function choose(g){
   if(DEMO){enter(g);return}
   if(showPick.code){checkin(g,showPick.code);return}
   const list=sibs(g);
-  if(list.some(x=>!x.v)){checkin(g,'open');return}
+  if(list.every(x=>!x.v)){askVerify(list,true);return}  // 沒有手機／票號：只能用工作人員給的報到碼（報到 QR）
   $('#err').textContent='確認中…';
   {const own=ls.get('own',null),o=list.find(c=>c.id===own);if(o&&await FB.isMine(o.id).catch(()=>false)){$('#err').textContent='';enter(o);return}}
   $('#err').textContent='';askVerify(list);
