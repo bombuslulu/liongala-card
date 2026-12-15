@@ -73,7 +73,7 @@ button.chip[aria-pressed=true]{background:var(--gold);color:#1a1440;border-color
 .notice{border-color:var(--gold);color:var(--gold2);white-space:pre-wrap}
 .pk{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:8px;padding:12px 14px;border-radius:12px;border:1px solid rgba(230,201,138,.35);background:rgba(255,255,255,.04);color:inherit;font:inherit;text-align:left;cursor:pointer}
 .pk b{font-size:17px}.pk span{color:var(--gold2);font-size:14px}
-.chips{align-items:center}.addtag{display:flex;gap:6px;margin-top:8px;flex:0 0 100%;width:100%}.addtag .in{min-height:40px;font-size:15px;flex:1;min-width:0}.addtag .btn{flex:none;white-space:nowrap;border-radius:999px}
+.chips{align-items:center}#all .p[data-pid]{cursor:pointer}#all .p.full{border-color:var(--gold)}.addtag{display:flex;gap:6px;margin-top:8px;flex:0 0 100%;width:100%}.addtag .in{min-height:40px;font-size:15px;flex:1;min-width:0}.addtag .btn{flex:none;white-space:nowrap;border-radius:999px}
 .stage{grid-column:1/-1;text-align:center;padding:8px;border-radius:10px;background:linear-gradient(90deg,var(--vio),var(--pink));font-weight:700;letter-spacing:.3em;font-size:13px}
 .t{aspect-ratio:1;border-radius:50%;border:1px solid rgba(230,201,138,.35);display:grid;place-items:center;font-size:11px;color:var(--mute);background:rgba(255,255,255,.03)}
 .t.main{background:rgba(230,201,138,.18);color:var(--gold2)}
@@ -382,8 +382,8 @@ body{padding:84px 0 0}
         <p class="lbl" style="margin-top:10px">所屬產業</p><select class="in" id="f-ind"></select>
         <input class="in" id="f-ind2" placeholder="請輸入你的產業，例如：醫療美學、建築營造" maxlength="12" aria-label="自行填寫產業" style="margin-top:8px" hidden>
         <p class="lbl" style="margin-top:10px"><span>一句話介紹</span><label class="hid"><input type="checkbox" data-hide="bio"> 不顯示</label></p><textarea class="in" id="f-bio"></textarea>
-        <p class="lbl" style="margin-top:14px">我能提供（點選標籤）</p><div class="chips" id="f-offer"></div>
-        <p class="lbl" style="margin-top:10px">我正在尋找</p><div class="chips" id="f-seek"></div>
+        <p class="lbl" style="margin-top:14px">我擁有／能提供的資源（點選建議標籤，或自己新增）</p><div class="chips" id="f-offer"></div>
+        <p class="lbl" style="margin-top:10px">我需要的資源（點選建議標籤，或自己新增）</p><div class="chips" id="f-seek"></div>
         <p class="lbl" style="margin-top:10px"><span>官網／IG／LinkedIn（選填，雙方同意後才交換）</span><label class="hid"><input type="checkbox" data-hide="link"> 不顯示</label></p><input class="in" id="f-link">
         <p class="lbl" style="margin-top:10px">自訂欄位（例如 LINE ID、粉專、公司電話）</p><div id="f-cust"></div><button type="button" class="btn sm ghost" id="addCust" style="margin-top:6px">＋ 新增自訂欄位</button>
         <label class="row" style="margin-top:12px;font-size:15px"><input type="checkbox" id="f-pub" style="width:22px;height:22px"> 同意公開於同桌與全場名錄</label><p class="hint" style="margin:4px 0 0">勾「不顯示」的欄位只存在這支手機，其他賓客看不到，也不會上傳。</p>
@@ -612,11 +612,11 @@ async function refresh(force){
 
 function person(g,opt={}){
   const fit=opt.fit?`<div class="fit">合作契合點：${opt.fit}</div>`:'';
-  return `<div class="p"><h3><span>${esc(g.name)}</span><button class="star" data-save="${g.id}" aria-pressed="${saves.has(g.id)}">${saves.has(g.id)?'★ 已收藏':'☆ 收藏'}</button></h3>
+  return `<div class="p" data-pid="${esc(g.id)}"><h3><span>${esc(g.name)}</span><button class="star" data-save="${g.id}" aria-pressed="${saves.has(g.id)}">${saves.has(g.id)?'★ 已收藏':'☆ 收藏'}</button></h3>
   <div class="sub">${[[g.brand,g.title].filter(Boolean).map(esc).join('｜'),esc(g.ind),tlabel(g)+(g.n>1?`（${g.n} 位）`:'')].filter(Boolean).join('・')}</div>${contact(g)}
   ${(()=>{const sb=splitBio(g.bio);return (sb.cust.length?`<div class="cx">${sb.cust.map(c=>`<span>${esc(c.k)}：<b>${esc(c.v)}</b></span>`).join('')}</div>`:'')+(opt.short||!sb.text?'':`<div style="font-size:15px">${esc(sb.text)}</div>`)})()}
-  ${g.offer.length?`<div class="k">能提供</div><div class="chips">${g.offer.map(x=>`<span class="chip g">${esc(x)}</span>`).join('')}</div>`:''}
-  ${opt.short||!g.seek.length?'':`<div class="k">正在尋找</div><div class="chips">${g.seek.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>`}${fit}</div>`;
+  ${g.offer.length?`<div class="k">擁有／能提供的資源</div><div class="chips">${g.offer.map(x=>`<span class="chip g">${esc(x)}</span>`).join('')}</div>`:''}
+  ${opt.short||!g.seek.length?'':`<div class="k">需要的資源</div><div class="chips">${g.seek.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>`}${fit}</div>`;
 }
 function contact(g){const ph=String(g.ph||'').trim(),em=String(g.em||'').trim();if(!ph&&!em)return '';
   return `<div class="ct">${ph?`<a href="tel:${esc(ph.replace(/[^\d+]/g,''))}">📱 ${esc(ph)}</a>`:''}${em&&/^[^\s@<>"']+@[^\s@<>"']+$/.test(em)?`<a href="mailto:${esc(em)}">✉ ${esc(em)}</a>`:''}</div>`}
@@ -652,7 +652,7 @@ function renderAll(){
   const s=$('#s').value.trim().toLowerCase();
   const list=others().filter(g=>(!filt||g.ind===filt)&&(!s||[g.name,g.brand,g.title,g.ind,g.bio,g.ph,g.em,tlabel(g),String(g.t),...g.offer,...g.seek].join(' ').toLowerCase().includes(s)));
   $('#inds').innerHTML=['全部',...allInds().filter(i=>IND.includes(i)||others().some(g=>g.ind===i))].map(i=>`<button class="chip" data-ind="${esc(i)}" aria-pressed="${(i==='全部'&&!filt)||i===filt}">${esc(i)}</button>`).join('');
-  $('#all').innerHTML=`<p class="hint">共 ${list.length} 位已公開賓客</p>`+(list.map(g=>person(g,{short:1})).join('')||'<p class="hint">沒有符合的人脈，換個關鍵字試試。</p>');
+  $('#all').innerHTML=`<p class="hint">共 ${list.length} 位已公開賓客・點名片可看完整資料與資源</p>`+(list.map(g=>person(g,{short:1})).join('')||'<p class="hint">沒有符合的人脈，換個關鍵字試試。</p>');
 }
 function tagBox(el,arr){const all=[...TAGS,...arr.filter(t=>!TAGS.includes(t))];
   $(el).innerHTML=all.map(t=>`<button type="button" class="chip" data-tag="${esc(t)}" aria-pressed="${arr.includes(t)}">${esc(t)}</button>`).join('')+
@@ -672,6 +672,11 @@ const joinBio=(t,cs)=>[t,...cs.filter(c=>c.k&&c.v).map(c=>c.k.replace(/[：\n§]
 function custRow(c={},hide=false,line){const d=document.createElement('div');d.className='cf';if(line!==undefined)d.dataset.line=line;
   d.innerHTML=`<input class="in" data-ck maxlength="12" placeholder="名稱，如 LINE ID" value="${esc(c.k||'')}"><input class="in${hide?' private':''}" data-cv maxlength="60" placeholder="內容" value="${esc(c.v||'')}"><label class="hid"><input type="checkbox" data-chide${hide?' checked':''}> 不顯示</label><button type="button" class="x" data-cdel aria-label="刪除">×</button>`;
   $('#f-cust').appendChild(d);return d}
+// 全場探索：點名片展開完整資料（介紹、擁有／能提供的資源、需要的資源），再點一次收起
+$('#all').addEventListener('click',e=>{if(e.target.closest('button,a,input,select'))return;const c=e.target.closest('.p[data-pid]');if(!c)return;
+  const g=G.find(x=>x.id===c.dataset.pid);if(!g)return;const open=!c.classList.contains('full');
+  c.outerHTML=person(g,open?{}:{short:1}).replace('class="p"',open?'class="p full"':'class="p"');
+  if(open){const n=$(`#all .p[data-pid="${CSS.escape(g.id)}"]`);if(n&&!n.querySelector('.k'))n.insertAdjacentHTML('beforeend','<p class="hint" style="margin:6px 0 0">這位賓客還沒有填寫資源</p>')}});
 $('#addCust').addEventListener('click',()=>custRow().querySelector('[data-ck]').focus());
 document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-cdel]');if(x)x.closest('.cf').remove()});
 document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('[data-chide]'))e.target.closest('.cf').querySelector('[data-cv]').classList.toggle('private',e.target.checked)});
