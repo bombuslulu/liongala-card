@@ -43,6 +43,7 @@ input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;bord
       <div><label for="lp">密碼</label><input id="lp" type="password" autocomplete="current-password" required></div>
       <div class="row"><button class="btn" id="in">登入</button></div>
     </form>
+    <div class="row" style="margin-top:12px"><span class="hint">或</span><button type="button" class="btn g" id="gin">用 Google 帳號登入</button></div>
     <p class="err" id="lerr"></p>
   </div>
   <div id="panel" hidden>
@@ -169,6 +170,8 @@ async function start(){
   if(!await FB.isAdmin()){$('#lerr').textContent='這個帳號沒有管理權限';await FB.adminSignOut();return}
   $('#login').hidden=true;$('#panel').hidden=false;$('#who').textContent='已登入管理後台';load();FB.notice().then(t=>{$('#nt').value=t}).catch(()=>{});
 }
+$('#gin').addEventListener('click',async()=>{$('#lerr').textContent='';$('#gin').disabled=true;
+  try{await FB.adminSignIn();start()}catch(err){if(!/popup-closed|cancelled-popup/.test(err.code||''))$('#lerr').textContent='登入失敗：'+(err.code||err.message)}finally{$('#gin').disabled=false}});
 $('#lform').addEventListener('submit',async e=>{e.preventDefault();$('#lerr').textContent='';$('#in').disabled=true;
   try{await FB.adminSignIn($('#lu').value,$('#lp').value);$('#lp').value='';start()}catch(err){$('#lerr').textContent=/invalid|wrong|not-found|credential/i.test(err.code||'')?'帳號或密碼錯誤':'登入失敗：'+(err.code||err.message)}finally{$('#in').disabled=false}});
 $('#ntsave').addEventListener('click',async()=>{$('#ntmsg').textContent='儲存中…';try{await FB.setNotice($('#nt').value.trim());$('#ntmsg').textContent='已儲存，賓客重新整理後就會看到'}catch(e){$('#ntmsg').textContent='儲存失敗：'+e.message}});
