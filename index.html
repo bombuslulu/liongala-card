@@ -73,7 +73,7 @@ button.chip[aria-pressed=true]{background:var(--gold);color:#1a1440;border-color
 .notice{border-color:var(--gold);color:var(--gold2);white-space:pre-wrap}
 .pk{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:8px;padding:12px 14px;border-radius:12px;border:1px solid rgba(230,201,138,.35);background:rgba(255,255,255,.04);color:inherit;font:inherit;text-align:left;cursor:pointer}
 .pk b{font-size:17px}.pk span{color:var(--gold2);font-size:14px}
-.chips{align-items:center}#all .p[data-pid]{cursor:pointer}#all .p.full{border-color:var(--gold)}.addtag{display:flex;gap:6px;margin-top:8px;flex:0 0 100%;width:100%}.addtag .in{min-height:40px;font-size:15px;flex:1;min-width:0}.addtag .btn{flex:none;white-space:nowrap;border-radius:999px}
+.chips{align-items:center}.p[data-pid]{cursor:pointer}.pv #pvb{max-width:560px;margin:60px auto 24px;padding:0 16px}.pv{background:rgba(5,8,30,.97)}.pv .p{border:1px solid var(--gold);border-radius:14px;padding:14px 16px;background:#14103a}.addtag{display:flex;gap:6px;margin-top:8px;flex:0 0 100%;width:100%}.addtag .in{min-height:40px;font-size:15px;flex:1;min-width:0}.addtag .btn{flex:none;white-space:nowrap;border-radius:999px}
 .stage{grid-column:1/-1;text-align:center;padding:8px;border-radius:10px;background:linear-gradient(90deg,var(--vio),var(--pink));font-weight:700;letter-spacing:.3em;font-size:13px}
 .t{aspect-ratio:1;border-radius:50%;border:1px solid rgba(230,201,138,.35);display:grid;place-items:center;font-size:11px;color:var(--mute);background:rgba(255,255,255,.03)}
 .t.main{background:rgba(230,201,138,.18);color:var(--gold2)}
@@ -334,7 +334,7 @@ body{padding:84px 0 0}
     </div>
 
     <div id="v-mates" hidden>
-      <div class="card"><h2>同桌人脈</h2><p class="hint" style="margin:0 0 6px">認識同桌・僅顯示已同意公開商務資料的賓客。</p><div id="mates"></div></div>
+      <div class="card"><h2>同桌人脈</h2><p class="hint" style="margin:0 0 6px">認識同桌・僅顯示已同意公開商務資料的賓客，點名片可看完整資料。</p><div id="mates"></div></div>
     </div>
 
     <div id="v-match" hidden>
@@ -446,6 +446,7 @@ body{padding:84px 0 0}
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<div class="imgbox pv" id="pv" hidden role="dialog" aria-label="賓客資料"><button type="button" class="x" data-pvclose aria-label="關閉">✕</button><div id="pvb"></div></div>
 <div class="imgbox" id="imgbox" hidden role="dialog" aria-label="現場桌次原圖"><p>合翼廳 60 桌・可放大查看</p><button type="button" class="x" data-imgclose aria-label="關閉">✕</button><img alt="大直典華合翼廳 60 桌現場配置圖" data-src="seatmap.jpg"></div>
 
 <script src="fb.js?v=20261215f"></script>
@@ -621,11 +622,12 @@ function person(g,opt={}){
 function contact(g){const ph=String(g.ph||'').trim(),em=String(g.em||'').trim();if(!ph&&!em)return '';
   return `<div class="ct">${ph?`<a href="tel:${esc(ph.replace(/[^\d+]/g,''))}">📱 ${esc(ph)}</a>`:''}${em&&/^[^\s@<>"']+@[^\s@<>"']+$/.test(em)?`<a href="mailto:${esc(em)}">✉ ${esc(em)}</a>`:''}</div>`}
 // 標籤配對：完全相同，或關鍵詞有交集（自訂標籤也能配到，例如「醫師專業背書」對「醫師人脈」）
-const TSTOP=new Set(['合作','資源','專業','夥伴','經驗','客戶','客群','方案','工具','內容','服務','經營','管理','在地','網絡','社群','觀點','產業','題材','模式']);
+const TSTOP=new Set(['合作','資源','專業','夥伴','經驗','客戶','客群','方案','工具','內容','服務','經營','管理','在地','網絡','社群','觀點','產業','題材','模式','企業']);
 const tkeys=t=>{t=String(t).toLowerCase().replace(/[（(].*?[)）]/g,'');const k=new Set((t.match(/[a-z]{2,}/g)||[]));const h=t.replace(/[^\u4e00-\u9fff]+/g,'|').split('|');
   for(const w of h)for(let i=0;i<w.length-1;i++){const b=w.slice(i,i+2);if(!/[與和的及或]/.test(b)&&!TSTOP.has(b))k.add(b)}return k};
 const TK=new Map(),tk=t=>{if(!TK.has(t))TK.set(t,tkeys(t));return TK.get(t)};
-const simTag=(x,y)=>{if(x===y)return true;const a=tk(x),b=tk(y);for(const v of a)if(b.has(v))return true;return false};
+// 長句資源要有 2 個關鍵詞相同才算契合；短標籤（例如「AI 技術」）1 個相同即可，避免一個詞配到一大群人
+const simTag=(x,y)=>{if(x===y)return true;const a=tk(x),b=tk(y);let n=0;for(const v of a)if(b.has(v))n++;return n>=2||(n===1&&Math.min(a.size,b.size)<=2)};
 const hit=(list)=>x=>list.some(y=>simTag(x,y));
 const others=()=>G.filter(g=>(!me||g.id!==me.id)&&g.pub!==false);
 function render(){
@@ -672,11 +674,14 @@ const joinBio=(t,cs)=>[t,...cs.filter(c=>c.k&&c.v).map(c=>c.k.replace(/[：\n§]
 function custRow(c={},hide=false,line){const d=document.createElement('div');d.className='cf';if(line!==undefined)d.dataset.line=line;
   d.innerHTML=`<input class="in" data-ck maxlength="12" placeholder="名稱，如 LINE ID" value="${esc(c.k||'')}"><input class="in${hide?' private':''}" data-cv maxlength="60" placeholder="內容" value="${esc(c.v||'')}"><label class="hid"><input type="checkbox" data-chide${hide?' checked':''}> 不顯示</label><button type="button" class="x" data-cdel aria-label="刪除">×</button>`;
   $('#f-cust').appendChild(d);return d}
-// 全場探索：點名片展開完整資料（介紹、擁有／能提供的資源、需要的資源），再點一次收起
-$('#all').addEventListener('click',e=>{if(e.target.closest('button,a,input,select'))return;const c=e.target.closest('.p[data-pid]');if(!c)return;
-  const g=G.find(x=>x.id===c.dataset.pid);if(!g)return;const open=!c.classList.contains('full');
-  c.outerHTML=person(g,open?{}:{short:1}).replace('class="p"',open?'class="p full"':'class="p"');
-  if(open){const n=$(`#all .p[data-pid="${CSS.escape(g.id)}"]`);if(n&&!n.querySelector('.k'))n.insertAdjacentHTML('beforeend','<p class="hint" style="margin:6px 0 0">這位賓客還沒有填寫資源</p>')}});
+// 點任何一張賓客名片（同桌人脈、桌次、全場探索、智能媒合、收藏）→ 跳出完整公開資料與資源
+function openPV(id){const g=G.find(x=>x.id===id);if(!g)return;
+  $('#pvb').innerHTML=person(g).replace('class="p"','class="p full"')+(g.offer.length||g.seek.length?'':'<div class="hint" style="margin:10px 4px 0">這位賓客還沒有填寫資源</div>');
+  $('#pv').hidden=false;document.body.style.overflow='hidden'}
+function closePV(){$('#pv').hidden=true;document.body.style.overflow=''}
+document.addEventListener('click',e=>{if(e.target.closest('#pv')){if(e.target.closest('[data-pvclose]')||e.target.id==='pv')closePV();return}
+  if(e.target.closest('button,a,input,select,textarea,label'))return;const c=e.target.closest('.p[data-pid]');if(c)openPV(c.dataset.pid)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#pv').hidden)closePV()});
 $('#addCust').addEventListener('click',()=>custRow().querySelector('[data-ck]').focus());
 document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-cdel]');if(x)x.closest('.cf').remove()});
 document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('[data-chide]'))e.target.closest('.cf').querySelector('[data-cv]').classList.toggle('private',e.target.checked)});
@@ -891,16 +896,20 @@ const WKW=[['醫療保健',/醫|診所|健康|中醫|衛教|視力|牙科|護理
 const guessInd=g=>{if(g.ind)return g.ind;let best='其他',bs=0;
   for(const [ind,re] of WKW){const s=[g.brand,g.title].filter(x=>x&&re.test(x)).length*2+[...g.offer,g.bio||''].filter(x=>x&&re.test(x)).length;if(s>bs){bs=s;best=ind}}return best};
 const hseed=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return ((h>>>0)%1000)/1000};
+// 圖譜正中間固定是主辦人 Lion
+const isLion=g=>!!g&&/lion/i.test(g.name)&&/獅/.test(g.name);
 function wBuild(all){
   const n=all.length,ix=new Map(all.map((g,i)=>[g.id,i])),E=[],adj=all.map(()=>[]);
   for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const sc=fitScore(all[i],all[j]);if(sc){const e={a:all[i],b:all[j],i,j,sc,k:E.length};E.push(e);adj[i].push(e);adj[j].push(e)}}
   // 每人只留最契合的 WTOP 條（我留 WTOPME 條），聯集後就是全場骨架
   const K=new Set();adj.forEach((l,i)=>{l.slice().sort((x,y)=>y.sc-x.sc||x.k-y.k).slice(0,all[i].id===me.id?WTOPME:WTOP).forEach(e=>K.add(e))});
   const deg=all.map(()=>0);for(const e of K){deg[e.i]++;deg[e.j]++}
-  const R=deg.map(d=>6+1.9*Math.sqrt(d)),cl=all.map(g=>g.ind),cs=[...new Set(cl)].sort((a,b)=>cl.filter(x=>x===b).length-cl.filter(x=>x===a).length);
+  const LI=all.findIndex(isLion);const R=deg.map((d,i)=>i===LI?22:6+1.9*Math.sqrt(d)),cl=all.map(g=>g.ind),cs=[...new Set(cl)].sort((a,b)=>cl.filter(x=>x===b).length-cl.filter(x=>x===a).length);
   // 初始：各產業沿圓周排開，群內以向日葵螺旋鋪點
   const P=all.map(()=>({x:0,y:0,vx:0,vy:0})),RC=cs.length>1?70+Math.sqrt(n)*26:0;
+  if(LI>=0)cs.splice(cs.indexOf('LION'),1);
   cs.forEach((c,k)=>{const a=-Math.PI/2+k*2*Math.PI/cs.length;let j=0;all.forEach((g,i)=>{if(cl[i]!==c)return;const t=j*2.39996+hseed(g.id),rr=14*Math.sqrt(j+.5);P[i].x=RC*Math.cos(a)+rr*Math.cos(t);P[i].y=RC*Math.sin(a)+rr*Math.sin(t);j++})});
+  if(LI>=0)cs.push('LION');
   const ci=cl.map(c=>cs.indexOf(c)),KE=[...K],IT=n>300?160:260;
   for(let it=0;it<IT;it++){const al=1-it/IT,cx=cs.map(()=>0),cy=cs.map(()=>0),cn=cs.map(()=>0);
     for(let i=0;i<n;i++){cx[ci[i]]+=P[i].x;cy[ci[i]]+=P[i].y;cn[ci[i]]++}
@@ -910,14 +919,17 @@ function wBuild(all){
     for(const e of KE){const p=P[e.i],q=P[e.j],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy)||1,same=ci[e.i]===ci[e.j],L=same?R[e.i]+R[e.j]+16:R[e.i]+R[e.j]+120,f=(d-L)*(same?.04:.004);p.vx+=dx/d*f;p.vy+=dy/d*f;q.vx-=dx/d*f;q.vy-=dy/d*f}
     const cr=cs.map(()=>14);for(let i=0;i<n;i++){const c=ci[i];cr[c]=Math.max(cr[c],Math.hypot(P[i].x-cx[c],P[i].y-cy[c])+R[i])}
     for(let a=0;a<cs.length;a++)for(let b=a+1;b<cs.length;b++){let dx=cx[b]-cx[a],dy=cy[b]-cy[a],d=Math.hypot(dx,dy)||.1;const m=cr[a]+cr[b]+28;if(d<m){const f=(m-d)*.06;for(let i=0;i<n;i++){if(ci[i]===a){P[i].vx-=dx/d*f;P[i].vy-=dy/d*f}else if(ci[i]===b){P[i].vx+=dx/d*f;P[i].vy+=dy/d*f}}}}
-    for(let i=0;i<n;i++){const p=P[i],c=ci[i];p.vx+=(cx[c]-p.x)*.035-p.x*.004;p.vy+=(cy[c]-p.y)*.035-p.y*.004;const v=Math.hypot(p.vx,p.vy),mx=30*al+2;if(v>mx){p.vx*=mx/v;p.vy*=mx/v}p.x+=p.vx*al;p.y+=p.vy*al;p.vx*=.55;p.vy*=.55}}
+    for(let i=0;i<n;i++){const p=P[i],c=ci[i];p.vx+=(cx[c]-p.x)*.035-p.x*.004;p.vy+=(cy[c]-p.y)*.035-p.y*.004;const v=Math.hypot(p.vx,p.vy),mx=30*al+2;if(v>mx){p.vx*=mx/v;p.vy*=mx/v}p.x+=p.vx*al;p.y+=p.vy*al;p.vx*=.55;p.vy*=.55}
+    if(LI>=0){P[LI].x=0;P[LI].y=0;P[LI].vx=0;P[LI].vy=0}}
+  // 以 Lion 為中心取外框，讓 Lion 在畫面正中間
+  if(LI>=0){let m=0;P.forEach((p,i)=>{m=Math.max(m,Math.abs(p.x)+R[i],Math.abs(p.y)+R[i])});return {all,ix,E,adj,K,deg,R,P,cs,ci,box:{x0:-m,y0:-m,x1:m,y1:m}}}
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;P.forEach((p,i)=>{x0=Math.min(x0,p.x-R[i]);y0=Math.min(y0,p.y-R[i]);x1=Math.max(x1,p.x+R[i]);y1=Math.max(y1,p.y+R[i])});
   return {all,ix,E,adj,K,deg,R,P,cs,ci,box:{x0,y0,x1,y1}};
 }
 function drawWeb(){
   const s=$('#websvg');if(!s||!me||$('#v-match').hidden)return;
   const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
-  const all=[me,...others().filter(g=>g.offer.length||g.seek.length)].map(g=>({...g,ind:guessInd(g)}));
+  const lion=G.find(isLion),all=[me,...others().filter(g=>g.offer.length||g.seek.length||g===lion)].filter((g,i,a)=>a.indexOf(g)===i).map(g=>isLion(g)?{...g,ind:'LION'}:{...g,ind:guessInd(g)});
   const key=all.map(g=>[g.id,g.ind,g.offer.join('、'),g.seek.join('、')].join('|')).join('~');
   if(!WL||WL.key!==key){WL=wBuild(all);WL.key=key}
   const {E,adj,K,R,P,cs,ci,box,ix}=WL,A=WL.all,mi=ix.get(me.id);
@@ -935,7 +947,7 @@ function drawWeb(){
   const dim=i=>(foc!=null&&!nb.has(i))||(wf!=='all'&&!act.has(i));
   let h='<defs><radialGradient id="wglow"><stop offset="0" stop-color="#e6c98a" stop-opacity=".55"/><stop offset="1" stop-color="#e6c98a" stop-opacity="0"/></radialGradient></defs>';
   // 產業群落底圈
-  const hulls=cs.map((c,q)=>{let sx=0,sy=0,m=0;A.forEach((g,i)=>{if(ci[i]===q){sx+=X(i);sy+=Y(i);m++}});sx/=m;sy/=m;let r=0;A.forEach((g,i)=>{if(ci[i]===q)r=Math.max(r,Math.hypot(X(i)-sx,Y(i)-sy)+NR(i)+8)});return {c,x:sx,y:sy,r,col:ihue(c),m}});
+  const hulls=cs.map((c,q)=>{let sx=0,sy=0,m=0;A.forEach((g,i)=>{if(ci[i]===q){sx+=X(i);sy+=Y(i);m++}});sx/=m;sy/=m;let r=0;A.forEach((g,i)=>{if(ci[i]===q)r=Math.max(r,Math.hypot(X(i)-sx,Y(i)-sy)+NR(i)+8)});return {c,x:sx,y:sy,r,col:ihue(c),m}}).filter(hb=>hb.c!=='LION');
   for(const hb of hulls){const fd=foc!=null&&!A.some((g,i)=>nb.has(i)&&ci[i]===cs.indexOf(hb.c));h+=`<circle cx="${hb.x}" cy="${hb.y}" r="${hb.r}" fill="${hb.col}" fill-opacity="${fd?.02:.06}" stroke="${hb.col}" stroke-opacity="${fd?.08:.28}" stroke-dasharray="2 5"/>`}
   // 連線：同群用產業色、跨群用紫、與我有關用金、選取中用粉
   const ordered=show.slice().sort((a,b)=>(fe.includes(a)?1:0)-(fe.includes(b)?1:0)||(mine(a)?1:0)-(mine(b)?1:0));
@@ -945,9 +957,9 @@ function drawWeb(){
     h+=`<path d="M${x1},${y1} Q${(x1+x2)/2-dy*c},${(y1+y2)/2+dx*c} ${x2},${y2}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="${sw}" stroke-linecap="round"/>`}
   // 節點
   const ord=A.map((g,i)=>i).sort((a,b)=>(a===mi)-(b===mi)||(nb.has(a)?1:0)-(nb.has(b)?1:0));
-  for(const i of ord){const g=A[i],x=X(i),y=Y(i),isMe=i===mi,sv=saves.has(g.id),on=wsel===g.id,d=dim(i),r=NR(i)+(isMe?3:0)+(on?2:0),col=ihue(g.ind);
+  for(const i of ord){const g=A[i],x=X(i),y=Y(i),isMe=i===mi,isL=g.ind==='LION',sv=saves.has(g.id),on=wsel===g.id,d=dim(i),r=NR(i)+(isMe?3:0)+(on?2:0),col=ihue(g.ind);
     if(isMe)h+=`<circle cx="${x}" cy="${y}" r="${r*2.4}" fill="url(#wglow)" pointer-events="none"/>`;
-    h+=`<g class="nd" data-node="${g.id}" tabindex="0" role="button" aria-label="${esc(g.name)}・${esc(g.ind)}" opacity="${d?.22:1}"><circle cx="${x}" cy="${y}" r="${r+6}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${r}" fill="${isMe?'#e6c98a':'#141a4f'}" stroke="${on?'#e0569a':col}" stroke-width="${on||sv?3:1.6}"/>${r>=7?`<text x="${x}" y="${y+r*.36}" text-anchor="middle" font-size="${Math.max(9,Math.round(r*.95))}" font-weight="700" fill="${isMe?'#1a1440':'#eef0ff'}" pointer-events="none">${esc(isMe?'我':g.name[0])}</text>`:''}</g>`}
+    h+=`<g class="nd" data-node="${g.id}" tabindex="0" role="button" aria-label="${esc(g.name)}・${esc(g.ind)}" opacity="${d?.22:1}"><circle cx="${x}" cy="${y}" r="${r+6}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${r}" fill="${isMe?'#e6c98a':isL?'#2a1f5c':'#141a4f'}" stroke="${on?'#e0569a':isL?'#e6c98a':col}" stroke-width="${on||sv||isL?3:1.6}"/>${isL?`<text x="${x}" y="${y+r*.3}" text-anchor="middle" font-size="${Math.max(10,Math.round(r*.62))}" font-weight="800" fill="#e6c98a" pointer-events="none">Lion</text>`:r>=7?`<text x="${x}" y="${y+r*.36}" text-anchor="middle" font-size="${Math.max(9,Math.round(r*.95))}" font-weight="700" fill="${isMe?'#1a1440':'#eef0ff'}" pointer-events="none">${esc(isMe?'我':g.name[0])}</text>`:''}</g>`}
   // 文字標籤：群落名稱優先，再依「我、選取中、相鄰、人脈多」排序，放得下才顯示，避免文字疊在一起
   const placed=[],fits=(x0,y0,x1,y1)=>x0>=2&&x1<=W-2&&y0>=0&&y1<=H&&!placed.some(b=>x0<b[2]&&x1>b[0]&&y0<b[3]&&y1>b[1]);
   let lh='';
