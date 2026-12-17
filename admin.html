@@ -14,6 +14,7 @@ h1{font-size:26px;margin:0 0 4px;color:var(--gold2)}
 .card{background:var(--card);border:1px solid #2d2963;border-radius:16px;padding:16px;margin:14px 0}
 .btn{min-height:44px;padding:8px 16px;border-radius:999px;border:0;background:linear-gradient(180deg,#f3dfa9,#c9a55c);color:#1a1440;font-weight:700;font-size:15px;cursor:pointer}
 .btn.g{background:transparent;border:1px solid var(--gold);color:var(--gold2)}
+.ckf{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}.ckf button{min-height:40px;padding:6px 16px;border-radius:999px;border:1px solid var(--gold);background:transparent;color:var(--gold2);font:inherit;font-size:15px;cursor:pointer}.ckf button[aria-pressed=true]{background:var(--gold);color:#1a1440;font-weight:700}.ckf span{opacity:.8;margin-left:2px}
 .btn.d{background:transparent;border:1px solid var(--pink);color:var(--pink)}
 .btn.sm{min-height:36px;padding:4px 12px;font-size:14px}
 input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;border:1px solid #3b3678;background:#0f0d30;color:var(--ink);font-size:16px}
@@ -68,6 +69,7 @@ input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;bord
     </div>
     <div class="card">
       <div class="row"><input id="q" placeholder="搜尋姓名、編號、手機、品牌、桌次" style="flex:1"><button class="btn g sm" id="reload">重新整理</button></div>
+      <div class="ckf" id="ckf" role="group" aria-label="報到狀態篩選"><button type="button" data-ckf="all" aria-pressed="true">全部 <span id="cfA">0</span></button><button type="button" data-ckf="in" aria-pressed="false">已報到 <span id="cfI">0</span></button><button type="button" data-ckf="out" aria-pressed="false">未報到 <span id="cfO">0</span></button></div>
       <div id="list"></div>
     </div>
     <div class="card">
@@ -101,12 +103,15 @@ async function load(){
     draw();
   }catch(e){console.warn(e);$('#list').innerHTML='<p class="err">讀取失敗：'+esc(e.message)+'</p>'}
 }
+let ckf='all';
 function draw(){
   const q=$('#q').value.trim().toLowerCase();
   $('#nAll').textContent=base.length;$('#nBound').textContent=claims.size;
   $('#nEdit').textContent=[...cards.values()].filter(c=>c.uid).length;$('#nHide').textContent=[...cards.values()].filter(c=>c.removed).length;
   const nameOK=c=>!!(c.added||c.nameAdm||c.t!==undefined);
-  const rows=base.map(b=>{const c=cards.get(b.id)||{};return{...b,...c,id:b.id,name:nameOK(c)&&c.name?c.name:b.name}}).filter(g=>!q||[g.id,g.name,g.brand,g.t,g.main?'主'+g.t:''].join(' ').toLowerCase().includes(q));
+  const all=base.map(b=>{const c=cards.get(b.id)||{};return{...b,...c,id:b.id,name:nameOK(c)&&c.name?c.name:b.name}});
+  const nIn=all.filter(g=>claims.has(g.id)).length;$('#cfA').textContent=all.length;$('#cfI').textContent=nIn;$('#cfO').textContent=all.length-nIn;
+  const rows=all.filter(g=>ckf==='all'||(ckf==='in')===claims.has(g.id)).filter(g=>!q||[g.id,g.name,g.brand,g.t,g.main?'主'+g.t:''].join(' ').toLowerCase().includes(q));
   const show=rows.slice(0,100);
   $('#list').innerHTML=`<p class="hint">符合 ${rows.length} 位${rows.length>100?'，先顯示前 100 位，請用搜尋縮小範圍':''}</p>`+show.map(g=>{
     const k=claims.get(g.id),c=cards.get(g.id);
@@ -149,6 +154,7 @@ function openEdit(id,btn){const b=base.find(x=>x.id===id)||{},c=cards.get(id)||{
 function alertMsg(m){$('#list').insertAdjacentHTML('afterbegin',`<p class="err">${esc(m)}</p>`)}
 $('#q').addEventListener('input',draw);
 $('#reload').addEventListener('click',load);
+$('#ckf').addEventListener('click',e=>{const b=e.target.closest('[data-ckf]');if(!b)return;ckf=b.dataset.ckf;document.querySelectorAll('#ckf [data-ckf]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()});
 const tbl=g=>g.t?(g.main?'主桌 '+g.t:'第 '+g.t+' 桌'):'桌次未定';
 const parseT=v=>{const tb=String(v||'').replace(/\s/g,''),m=tb.match(/^主(?:桌)?(\d+)$/);return{t:m?+m[1]:(+tb.replace(/桌$/,'')||0),main:!!m}};
 function qrHTML(id,code,g){
