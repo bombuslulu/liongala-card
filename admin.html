@@ -46,13 +46,14 @@ input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;bord
 .net[data-lv=r] .lamp{background:#e74c3c;box-shadow:0 0 10px #e74c3c;animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:.35}}
 .net b{color:var(--ink);font-weight:700}.net .live{margin-left:auto}
+.tag.a{border-color:#e58fb8;color:#f5c6dc}.net .pend{color:var(--gold2);font-weight:700}
 .ed .phn{grid-column:1/-1;font-size:13px;color:var(--mut);margin:-4px 0 0}
 @media(max-width:560px){.qr{grid-template-columns:1fr;justify-items:center;text-align:center}}
 </style>
 </head>
 <body>
 <main>
-  <div class="net" id="net" data-lv="" role="status" aria-live="polite"><span class="lamp"></span><span>現場網速：<b id="netTxt">偵測中…</b></span><span id="netMs"></span><span class="live" id="live"></span></div>
+  <div class="net" id="net" data-lv="" role="status" aria-live="polite"><span class="lamp"></span><span>現場網速：<b id="netTxt">偵測中…</b></span><span id="netMs"></span><span class="pend" id="pend" hidden>⏳ 有資料待補傳，恢復網路後自動上傳</span><span class="live" id="live"></span></div>
   <h1>大獅之夜｜服務台管理後台</h1>
   <p class="hint">修改賓客姓名、桌號與名片，解除綁定、隱藏名片、現場新增賓客、編輯首頁公告。</p>
   <div class="card" id="login">
@@ -88,7 +89,7 @@ input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;bord
       <div class="row"><input id="q" placeholder="搜尋姓名、編號、手機、品牌、桌次" style="flex:1"><button class="btn g sm" id="reload">重新整理</button></div>
       <div class="ckf" id="ckf" role="group" aria-label="報到狀態篩選"><button type="button" data-ckf="all" aria-pressed="true">全部 <span id="cfA">0</span></button><button type="button" data-ckf="in" aria-pressed="false">已報到 <span id="cfI">0</span></button><button type="button" data-ckf="out" aria-pressed="false">未報到 <span id="cfO">0</span></button></div>
       <div class="vfl" id="vfl" role="group" aria-label="名單核對篩選"><button type="button" data-vf="all" aria-pressed="true">核對：全部</button><button type="button" data-vf="yes" aria-pressed="false">已核對 <span id="vfY">0</span></button><button type="button" data-vf="no" aria-pressed="false">未核對 <span id="vfN">0</span></button></div>
-      <div class="bulk" id="bulk"><label><input type="checkbox" id="pickPage"> 全選本頁</label><span class="hint" id="nSel">已選 0 位</span><button type="button" class="btn sm" id="bVer" disabled>標記已核對</button><button type="button" class="btn g sm" id="bUnver" disabled>取消核對</button><button type="button" class="btn g sm" id="bClr" disabled>清除選取</button><span class="hint" id="bMsg" role="status"></span></div>
+      <div class="bulk" id="bulk"><label><input type="checkbox" id="pickPage"> 全選本頁</label><span class="hint" id="nSel">已選 0 位</span><button type="button" class="btn sm" id="bVer" disabled>標記已核對</button><button type="button" class="btn g sm" id="bUnver" disabled>取消核對</button><button type="button" class="btn g sm" id="bArr" disabled>標記人工報到</button><button type="button" class="btn g sm" id="bClr" disabled>清除選取</button><span class="hint" id="bMsg" role="status"></span></div>
       <div id="list"></div>
       <div class="pager" id="pager"></div>
     </div>
@@ -106,13 +107,13 @@ input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;bord
     </div>
   </div>
 </main>
-<script src="fb-admin.js?v=20261217w"></script>
+<script src="fb-admin.js?v=20261217x"></script>
 <script src="qr.js?v=20261215f"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let base=[],cards=new Map(),claims=new Map(),ver={},vf='all',page=1,PS=50;const sel=new Set();
+let base=[],cards=new Map(),claims=new Map(),ver={},arr={},vf='all',page=1,PS=50;const sel=new Set();
 // 即時同步：賓客在前台改資料、報到、其他工作人員核對，這裡會自動更新（不用按重新整理）
 let unwatch=null,pend=false;
 const liveTxt=t=>{$('#live').textContent=t};
@@ -129,6 +130,8 @@ async function load(){
       cards:c=>{cards=new Map(c.map(x=>[x.id,x]));addAdded();first('c');redraw()},
       claims:k=>{claims=new Map(k.map(x=>[x.id,x]));first('k');redraw()},
       verifs:v=>{ver=v;first('v');redraw()},
+      arrive:a=>{arr=a;redraw()},
+      pending:on=>{$('#pend').hidden=!on},
       error:e=>{console.warn(e);liveTxt('同步中斷，請按重新整理');if(!cards.size&&!claims.size)$('#list').innerHTML='<p class="err">讀取失敗：'+esc(e.message)+'</p>'}
     });
   }catch(e){console.warn(e);$('#list').innerHTML='<p class="err">讀取失敗：'+esc(e.message)+'</p>'}
@@ -136,22 +139,23 @@ async function load(){
 let ckf='all';
 function draw(){
   const q=$('#q').value.trim().toLowerCase();
-  $('#nAll').textContent=base.length;$('#nBound').textContent=claims.size;
+  $('#nAll').textContent=base.length;const isIn=id=>claims.has(id)||!!arr[id];$('#nBound').textContent=base.filter(b=>isIn(b.id)).length;
   $('#nEdit').textContent=[...cards.values()].filter(c=>c.uid).length;$('#nHide').textContent=[...cards.values()].filter(c=>c.removed).length;
   const nameOK=c=>!!(c.added||c.nameAdm||c.t!==undefined);
   const all=base.map(b=>{const c=cards.get(b.id)||{};return{...b,...c,id:b.id,name:nameOK(c)&&c.name?c.name:b.name}});
-  const nIn=all.filter(g=>claims.has(g.id)).length;$('#cfA').textContent=all.length;$('#cfI').textContent=nIn;$('#cfO').textContent=all.length-nIn;
+  const nIn=all.filter(g=>isIn(g.id)).length;$('#cfA').textContent=all.length;$('#cfI').textContent=nIn;$('#cfO').textContent=all.length-nIn;
   const nV=all.filter(g=>ver[g.id]).length;$('#vfY').textContent=nV;$('#vfN').textContent=all.length-nV;
-  const rows=all.filter(g=>ckf==='all'||(ckf==='in')===claims.has(g.id)).filter(g=>vf==='all'||(vf==='yes')===!!ver[g.id]).filter(g=>!q||[g.id,g.name,g.brand,g.t,g.main?'主'+g.t:''].join(' ').toLowerCase().includes(q));
+  const rows=all.filter(g=>ckf==='all'||(ckf==='in')===isIn(g.id)).filter(g=>vf==='all'||(vf==='yes')===!!ver[g.id]).filter(g=>!q||[g.id,g.name,g.brand,g.t,g.main?'主'+g.t:''].join(' ').toLowerCase().includes(q));
   const per=PS||rows.length||1,pages=Math.max(1,Math.ceil(rows.length/per));if(page>pages)page=pages;if(page<1)page=1;
   const show=rows.slice((page-1)*per,page*per);pageIds=show.map(g=>g.id);
   $('#list').innerHTML=`<p class="hint">符合 ${rows.length} 位${rows.length?`，第 ${(page-1)*per+1}–${(page-1)*per+show.length} 位`:''}</p>`+show.map(g=>{
     const k=claims.get(g.id),c=cards.get(g.id);
     const at=k&&k.at&&k.at.toDate?k.at.toDate().toLocaleString('zh-TW',{hour12:false}):'';
+    const ar=arr[g.id],art=ar?(ar.by?esc(ar.by)+' ':'')+(ar.at?esc(ar.at.toLocaleString('zh-TW',{hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})):''):'';
     const v=ver[g.id],vt=v?(v.by?esc(v.by)+' ':'')+(v.at?esc(v.at.toLocaleString('zh-TW',{hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})):''):'';
-    return `<div class="g${sel.has(g.id)?' on':''}"><div><label class="pick"><input type="checkbox" data-pick="${esc(g.id)}"${sel.has(g.id)?' checked':''} aria-label="選取 ${esc(g.name)}"></label><b>${esc(g.name)}</b>${v?`<span class="tag v">✓ 已核對${vt?'・'+vt:''}</span>`:''}${k?`<span class="tag">已綁定 ${esc(at)}</span>`:'<span class="tag no">未報到</span>'}${c&&c.removed?'<span class="tag off">已隱藏</span>':''}${g.added?'<span class="tag">現場新增</span>':''}
+    return `<div class="g${sel.has(g.id)?' on':''}"><div><label class="pick"><input type="checkbox" data-pick="${esc(g.id)}"${sel.has(g.id)?' checked':''} aria-label="選取 ${esc(g.name)}"></label><b>${esc(g.name)}</b>${v?`<span class="tag v">✓ 已核對${vt?'・'+vt:''}</span>`:''}${k?`<span class="tag">已綁定 ${esc(at)}</span>`:''}${ar?`<span class="tag a">人工報到${art?'・'+art:''}</span>`:''}${!k&&!ar?'<span class="tag no">未報到</span>':''}${c&&c.removed?'<span class="tag off">已隱藏</span>':''}${g.added?'<span class="tag">現場新增</span>':''}
       <div class="m">${esc(g.id)}・${g.t?(g.main?'主桌 ':'第 ')+esc(g.t)+(g.main?'':' 桌'):'桌次未定'}${g.brand?'・'+esc(g.brand):''}${g.n>1?'・'+g.n+' 位':''}</div></div>
-      <div class="row"><button type="button" class="vbtn" data-ver="${esc(g.id)}" aria-pressed="${!!v}">${v?'✓ 已核對':'核對'}</button><button class="btn g sm" data-qr="${esc(g.id)}">報到 QR</button><button class="btn g sm" data-edit="${esc(g.id)}">編輯</button>${k?`<button class="btn g sm" data-unbind="${esc(g.id)}">解除綁定</button>`:''}${c&&c.removed?`<button class="btn g sm" data-restore="${esc(g.id)}">還原</button>`:`<button class="btn d sm" data-hide="${esc(g.id)}">隱藏名片</button>`}</div></div>`}).join('');
+      <div class="row"><button type="button" class="vbtn" data-ver="${esc(g.id)}" aria-pressed="${!!v}">${v?'✓ 已核對':'核對'}</button><button type="button" class="vbtn" data-arr="${esc(g.id)}" aria-pressed="${!!ar}">${ar?'✓ 人工報到':'人工報到'}</button><button class="btn g sm" data-qr="${esc(g.id)}">報到 QR</button><button class="btn g sm" data-edit="${esc(g.id)}">編輯</button>${k?`<button class="btn g sm" data-unbind="${esc(g.id)}">解除綁定</button>`:''}${c&&c.removed?`<button class="btn g sm" data-restore="${esc(g.id)}">還原</button>`:`<button class="btn d sm" data-hide="${esc(g.id)}">隱藏名片</button>`}</div></div>`}).join('');
   drawPager(pages);syncBulk();
 }
 let pageIds=[];
@@ -162,14 +166,22 @@ function drawPager(pages){
 }
 function sizeSel(){return `<select id="ps" aria-label="每頁顯示">${[[50,'每頁 50 位'],[100,'每頁 100 位'],[0,'全部顯示']].map(([v,n])=>`<option value="${v}"${v===PS?' selected':''}>${n}</option>`).join('')}</select>`}
 function syncBulk(){
-  $('#nSel').textContent='已選 '+sel.size+' 位';['#bVer','#bUnver','#bClr'].forEach(s=>$(s).disabled=!sel.size);
+  $('#nSel').textContent='已選 '+sel.size+' 位';['#bVer','#bUnver','#bArr','#bClr'].forEach(s=>$(s).disabled=!sel.size);
   const pc=$('#pickPage');pc.checked=pageIds.length>0&&pageIds.every(id=>sel.has(id));pc.indeterminate=!pc.checked&&pageIds.some(id=>sel.has(id));
 }
-async function markVerify(ids,on){
+const QUEUED=Symbol('q');
+const soon=(p,ms=3000)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(QUEUED),ms))]);
+async function markVerify(ids,on,kind='ver'){
+  const m=kind==='arr'?arr:ver,name=kind==='arr'?(on?'已標記人工報到 ':'已取消人工報到 '):(on?'已標記核對 ':'已取消核對 ');
   $('#bMsg').textContent='儲存中…';
-  try{const by=await FB.setVerify(ids,on);for(const id of ids){if(on)ver[id]={by,at:new Date()};else delete ver[id]}
-    $('#bMsg').textContent=(on?'已標記核對 ':'已取消核對 ')+ids.length+' 位';draw();return true}
-  catch(err){$('#bMsg').textContent='';alertMsg('核對註記儲存失敗：'+err.message);return false}
+  // 先在畫面上標好（斷網時也看得到），雲端寫入由 Firebase 在背景補傳
+  const by=FB.adminBy();for(const id of ids){if(on)m[id]={by,at:new Date()};else delete m[id]}draw();
+  const p=kind==='arr'?FB.setArrive(ids,on):FB.setVerify(ids,on);
+  try{const r=await soon(p);
+    $('#bMsg').textContent=name+ids.length+' 位'+(r===QUEUED?'（網路不通，已先存在這台裝置，恢復網路後自動補傳）':'');
+    if(r===QUEUED)p.then(()=>{$('#bMsg').textContent='離線時的註記已補傳完成'}).catch(err=>alertMsg('補傳失敗：'+err.message));
+    return true}
+  catch(err){$('#bMsg').textContent='';alertMsg('註記儲存失敗：'+err.message);return false}
 }
 document.addEventListener('change',e=>{
   const c=e.target;
@@ -182,6 +194,8 @@ document.addEventListener('click',async e=>{
   if(b.dataset.pg){page=+b.dataset.pg;draw();$('#bulk').scrollIntoView({block:'start'});return}
   if(b.dataset.vf){vf=b.dataset.vf;page=1;document.querySelectorAll('#vfl [data-vf]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw();return}
   if(b.dataset.ver){const id=b.dataset.ver;b.disabled=true;await markVerify([id],!ver[id]);b.disabled=false;return}
+  if(b.dataset.arr){const id=b.dataset.arr;b.disabled=true;await markVerify([id],!arr[id],'arr');b.disabled=false;return}
+  if(b.id==='bArr'){const ids=[...sel];b.disabled=true;if(await markVerify(ids,true,'arr')){sel.clear();draw()}else b.disabled=false;return}
   if(b.id==='bVer'||b.id==='bUnver'){const ids=[...sel];b.disabled=true;if(await markVerify(ids,b.id==='bVer')){sel.clear();draw()}else b.disabled=false;return}
   if(b.id==='bClr'){sel.clear();draw();return}
   if(b.dataset.edit){openEdit(b.dataset.edit,b);return}
@@ -196,7 +210,9 @@ document.addEventListener('click',async e=>{
     const pi=f.querySelector('[name=ph]'),phChg=!pi.disabled&&pi.value.trim()!==pi.dataset.orig;
     const phs=pi.value.split(/[,，、;；\s]+/).map(x=>x.replace(/\D/g,'')).filter(Boolean);
     if(phChg&&(!phs.length||phs.some(x=>x.length<8))){alertMsg('手機號碼請輸入完整號碼（至少 8 碼）');return}
-    b.disabled=true;try{await FB.adminSaveCard(id,d);
+    if(phChg&&!navigator.onLine){alertMsg('改手機需要網路，請恢復連線後再改');return}
+    b.disabled=true;try{const r=await soon(FB.adminSaveCard(id,d));
+      if(r===QUEUED)$('#bMsg').textContent='網路不通，修改已先存在這台裝置，恢復網路後自動補傳';
       if(phChg)await FB.setPhones(id,phs);
       cards.set(id,{...(cards.get(id)||{}),...d});f.remove();redraw()}catch(err){alertMsg('儲存失敗：'+err.message);b.disabled=false}return}
   if(b.dataset.ecancel){b.closest('.ed').remove();draw();return}
@@ -241,13 +257,18 @@ $('#add').addEventListener('submit',async e=>{e.preventDefault();const f=new For
   Object.assign(g,parseT(g.t));
   if(!g.t){$('#amsg').textContent='請填寫桌號，例如 12 或 主1';return}
   if(String(g.ph||'').replace(/\D/g,'').length<8){$('#amsg').textContent='請填寫賓客的完整手機號碼';return}
+  if(!navigator.onLine){$('#amsg').textContent='現場新增賓客需要網路，請恢復連線後再新增（可先用「人工報到」標記）';return}
   g.id='W'+Date.now().toString(36).toUpperCase();g.pub=true;g.offer=[];g.seek=[];g.ind='企業服務';
   const btn=e.submitter;if(btn)btn.disabled=true;$('#amsg').textContent='新增中…';
   try{const code=await FB.addGuest(g);$('#amsg').textContent=`已新增 ${g.name}（${tbl(g)}）`;$('#aqr').innerHTML='<div>'+qrHTML(g.id,code,g)+'</div>';e.target.reset()}
   catch(err){$('#amsg').textContent='新增失敗：'+err.message}finally{if(btn)btn.disabled=false}});
 async function start(){
   const u=FB.adminUser();if(!u)return;
-  if(!await FB.isAdmin()){$('#lerr').textContent='這個帳號沒有管理權限';await FB.adminSignOut();return}
+  const AK='lg26_adm';let ok=null;
+  if(navigator.onLine){const r=await soon(FB.isAdmin(),8000);if(r!==QUEUED)ok=r}
+  if(ok===null)ok=localStorage.getItem(AK)===u.uid;  // 斷網：這台裝置之前登入過管理員就放行（資料仍受雲端規則保護）
+  if(!ok){$('#lerr').textContent=navigator.onLine?'這個帳號沒有管理權限':'目前離線，這台裝置還沒登入過後台，請先連網登入一次';if(navigator.onLine)await FB.adminSignOut();return}
+  try{localStorage.setItem(AK,u.uid)}catch(e){}
   $('#login').hidden=true;$('#panel').hidden=false;$('#who').textContent='已登入管理後台';load();FB.notice().then(t=>{$('#nt').value=t}).catch(()=>{});
 }
 $('#gin').addEventListener('click',async()=>{$('#lerr').textContent='';$('#gin').disabled=true;
@@ -274,7 +295,8 @@ FB.whenAuth().then(u=>{if(u&&!u.isAnonymous)start()});
   const net=$('#net'),lv=(l,t,ms)=>{net.dataset.lv=l;$('#netTxt').textContent=t;$('#netMs').textContent=ms};
   const hist=[];
   async function ping(){
-    if(!navigator.onLine){hist.length=0;lv('r','離線','請檢查 Wi-Fi／行動網路');return}
+    const lt=$('#live');if(!navigator.onLine){hist.length=0;lv('r','離線','請檢查 Wi-Fi／行動網路');if(lt.textContent)lt.textContent='○ 離線中，顯示上次的資料';return}
+    if(lt.textContent.startsWith('○'))lt.textContent='● 即時同步中';
     const t0=performance.now(),ac=new AbortController(),to=setTimeout(()=>ac.abort(),5000);
     try{const r=await fetch('qr.js?ping='+Date.now(),{method:'HEAD',cache:'no-store',signal:ac.signal});if(!r.ok)throw 0;
       hist.push(performance.now()-t0);if(hist.length>3)hist.shift();
@@ -286,7 +308,8 @@ FB.whenAuth().then(u=>{if(u&&!u.isAnonymous)start()});
   ping();setInterval(ping,10000);addEventListener('online',ping);addEventListener('offline',ping);
   if(navigator.connection)navigator.connection.addEventListener('change',ping);
 }
-$('#out').addEventListener('click',async()=>{await FB.adminSignOut();location.reload()});
+$('#out').addEventListener('click',async()=>{try{localStorage.removeItem('lg26_adm')}catch(e){}await FB.adminSignOut();location.reload()});
+if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>caches.open('lg26-v1')).then(c=>{/* 第一次打開就把本頁用到的檔案存進離線快取 */const u=[location.href.split('#')[0],...performance.getEntriesByType('resource').map(e=>e.name)].filter(x=>(x.startsWith(location.origin)&&!/[?&]ping=/.test(x)&&!/\/ocr\//.test(x))||/fonts\.(googleapis|gstatic)\.com/.test(x));return Promise.all([...new Set(u)].map(x=>c.match(x).then(h=>h||c.add(x)).catch(()=>{})))}).catch(e=>console.warn(e))});
 }
 </script>
 </body>
