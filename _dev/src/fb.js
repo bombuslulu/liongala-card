@@ -1,7 +1,7 @@
 // 大獅之夜：Firebase 資料層（打包成 public/fb.js，掛在 window.FB）
 import { initializeApp } from 'firebase/app';
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserPopupRedirectResolver, connectAuthEmulator, signInAnonymously, signInWithCredential, signInWithEmailAndPassword, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
-import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, serverTimestamp, writeBatch, Timestamp, arrayUnion, deleteField } from 'firebase/firestore/lite';
+import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, serverTimestamp, writeBatch, Timestamp, arrayUnion, arrayRemove, deleteField, query, limit } from 'firebase/firestore/lite';
 
 // 報到碼：工作人員產生，賓客掃 QR 或輸入即可報到（避開 0/O、1/I 等易混字）
 const JC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -105,7 +105,7 @@ const FB = {
   adminUser: () => auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser : null,
   async isAdmin() {
     const u = auth.currentUser; if (!u || u.isAnonymous) return false;
-    try { await getDocs(collection(db, 'claims')); return true; } catch (e) { return false; }
+    try { await getDocs(query(collection(db, 'claims'), limit(1))); return true; } catch (e) { return false; }
   },
   async claims() {
     const s = await getDocs(collection(db, 'claims'));
@@ -163,6 +163,29 @@ const FB = {
     await setDoc(doc(db, 'secrets', '__verify'), d, { merge: true });
     return by;
   },
+  // 報到驗證手機（存在 secrets，只有管理員讀得到，不公開）
+  async adminPhones(gid) {
+    const s = await getDoc(doc(db, 'secrets', gid));
+    if (!s.exists()) return [];
+    const d = s.data();
+    if (Array.isArray(d.phones)) return d.phones;
+    if (d.ph) return [String(d.ph)];
+    return (d.codes || []).filter(c => c !== d.join && /^\d{8,12}$/.test(String(c)));
+  },
+  // 改驗證手機：換掉 secrets 的手機碼（票號、報到碼保留），並更新手機查詢表；已綁定的裝置不受影響
+  async setPhones(gid, list) {
+    const norm = p => { p = String(p || '').replace(/\D/g, ''); return p.startsWith('886') ? '0' + p.slice(3) : p; };
+    const nw = [...new Set((list || []).map(norm).filter(p => p.length >= 8))];
+    const ref = doc(db, 'secrets', gid), s = await getDoc(ref), d = s.exists() ? s.data() : {};
+    const old = await FB.adminPhones(gid);
+    const codes = [...new Set([...(d.codes || []).filter(c => !old.includes(String(c))), ...nw])];
+    const b = writeBatch(db);
+    b.set(ref, { codes, phones: nw, open: d.open === true }, { merge: true });
+    for (const p of old) if (!nw.includes(p)) b.set(doc(db, 'lookup', await lookupKey('p', p)), { gids: arrayRemove(gid), gid: deleteField() }, { merge: true });
+    for (const p of nw) b.set(doc(db, 'lookup', await lookupKey('p', p)), { gids: arrayUnion(gid) }, { merge: true });
+    await b.commit();
+    return nw;
+  },
   // 任何賓客的報到碼（沒有就產生一組）：工作人員出示 QR，賓客掃了直接報到
   async joinCode(gid) {
     const ref = doc(db, 'secrets', gid), s = await getDoc(ref);
@@ -175,3 +198,4 @@ const FB = {
 };
 if (EMU) FB._t = { db, doc, setDoc, serverTimestamp, shardOf };
 window.FB = FB;
+export { FB, db };

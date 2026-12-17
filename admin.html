@@ -39,11 +39,20 @@ input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;bord
 .qr .img{background:#fff;padding:10px;border-radius:10px;line-height:0}.qr .img svg{width:200px;height:200px}
 .qr .code{font:900 30px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.12em;color:var(--gold2)}
 .qr .u{font-size:13px;color:var(--mut);word-break:break-all}
+.net{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-20px -16px 12px;padding:8px 16px;background:rgba(13,11,42,.94);border-bottom:1px solid #2d2963;font-size:14px;color:var(--mut)}
+.net .lamp{width:14px;height:14px;border-radius:50%;background:#666;box-shadow:0 0 0 3px rgba(255,255,255,.06)}
+.net[data-lv=g] .lamp{background:#2ecc71;box-shadow:0 0 10px #2ecc71}
+.net[data-lv=o] .lamp{background:#f39c12;box-shadow:0 0 10px #f39c12}
+.net[data-lv=r] .lamp{background:#e74c3c;box-shadow:0 0 10px #e74c3c;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
+.net b{color:var(--ink);font-weight:700}.net .live{margin-left:auto}
+.ed .phn{grid-column:1/-1;font-size:13px;color:var(--mut);margin:-4px 0 0}
 @media(max-width:560px){.qr{grid-template-columns:1fr;justify-items:center;text-align:center}}
 </style>
 </head>
 <body>
 <main>
+  <div class="net" id="net" data-lv="" role="status" aria-live="polite"><span class="lamp"></span><span>現場網速：<b id="netTxt">偵測中…</b></span><span id="netMs"></span><span class="live" id="live"></span></div>
   <h1>大獅之夜｜服務台管理後台</h1>
   <p class="hint">修改賓客姓名、桌號與名片，解除綁定、隱藏名片、現場新增賓客、編輯首頁公告。</p>
   <div class="card" id="login">
@@ -97,21 +106,31 @@ input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;bord
     </div>
   </div>
 </main>
-<script src="fb.js?v=20261217v"></script>
+<script src="fb-admin.js?v=20261217w"></script>
 <script src="qr.js?v=20261215f"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let base=[],cards=new Map(),claims=new Map(),ver={},vf='all',page=1,PS=50;const sel=new Set();
+// 即時同步：賓客在前台改資料、報到、其他工作人員核對，這裡會自動更新（不用按重新整理）
+let unwatch=null,pend=false;
+const liveTxt=t=>{$('#live').textContent=t};
+// 正在編輯某位賓客時先不重畫（以免輸入到一半被洗掉），關閉編輯框後再更新
+function redraw(){if(document.querySelector('#list .ed')){pend=true;return}pend=false;draw()}
+function addAdded(){for(const x of cards.values())if(x.added&&!base.some(b=>b.id===x.id))base.push({id:x.id,name:x.name,t:x.t,main:x.main,added:true})}
 async function load(){
   $('#list').innerHTML='<p class="hint">載入中…</p>';
+  if(unwatch){unwatch();unwatch=null}
   try{
     const r=await fetch('guests.json',{cache:'no-store'});base=r.ok?await r.json():[];
-    const [c,k,vv]=await Promise.all([FB.cards(),FB.claims(),FB.verifs().catch(e=>{console.warn(e);return {}})]);ver=vv;
-    cards=new Map(c.map(x=>[x.id,x]));claims=new Map(k.map(x=>[x.id,x]));
-    for(const x of c)if(x.added&&!base.some(b=>b.id===x.id))base.push({id:x.id,name:x.name,t:x.t,main:x.main,added:true});
-    draw();
+    const seen=new Set(),first=k=>{seen.add(k);if(seen.size===3)liveTxt('● 即時同步中')};
+    unwatch=FB.watch({
+      cards:c=>{cards=new Map(c.map(x=>[x.id,x]));addAdded();first('c');redraw()},
+      claims:k=>{claims=new Map(k.map(x=>[x.id,x]));first('k');redraw()},
+      verifs:v=>{ver=v;first('v');redraw()},
+      error:e=>{console.warn(e);liveTxt('同步中斷，請按重新整理');if(!cards.size&&!claims.size)$('#list').innerHTML='<p class="err">讀取失敗：'+esc(e.message)+'</p>'}
+    });
   }catch(e){console.warn(e);$('#list').innerHTML='<p class="err">讀取失敗：'+esc(e.message)+'</p>'}
 }
 let ckf='all';
@@ -174,8 +193,13 @@ document.addEventListener('click',async e=>{
   if(b.dataset.copy){try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='已複製'}catch(e){prompt('複製這個連結',b.dataset.copy)}return}
   if(b.dataset.esave){const id=b.dataset.esave,f=b.closest('.ed');const v=n=>f.querySelector(`[name=${n}]`).value.trim();
     const d={nameAdm:true,name:v('name')||'未命名',...parseT(v('t')),brand:v('brand'),title:v('title')};
-    b.disabled=true;try{await FB.adminSaveCard(id,d);cards.set(id,{...(cards.get(id)||{}),...d});draw()}catch(err){alertMsg('儲存失敗：'+err.message);b.disabled=false}return}
-  if(b.dataset.ecancel){draw();return}
+    const pi=f.querySelector('[name=ph]'),phChg=!pi.disabled&&pi.value.trim()!==pi.dataset.orig;
+    const phs=pi.value.split(/[,，、;；\s]+/).map(x=>x.replace(/\D/g,'')).filter(Boolean);
+    if(phChg&&(!phs.length||phs.some(x=>x.length<8))){alertMsg('手機號碼請輸入完整號碼（至少 8 碼）');return}
+    b.disabled=true;try{await FB.adminSaveCard(id,d);
+      if(phChg)await FB.setPhones(id,phs);
+      cards.set(id,{...(cards.get(id)||{}),...d});f.remove();redraw()}catch(err){alertMsg('儲存失敗：'+err.message);b.disabled=false}return}
+  if(b.dataset.ecancel){b.closest('.ed').remove();draw();return}
   const id=b.dataset.unbind||b.dataset.hide||b.dataset.restore;if(!id)return;
     if(b.dataset.unbind&&!b.dataset.sure){b.dataset.sure=1;b.textContent='確定解除？';setTimeout(()=>{delete b.dataset.sure;b.textContent='解除綁定'},4000);return}
   b.disabled=true;
@@ -193,7 +217,12 @@ function openEdit(id,btn){const b=base.find(x=>x.id===id)||{},c=cards.get(id)||{
     <div><label>桌號（例如 12、主1）</label><input name="t" value="${esc(tv)}"></div>
     <div><label>公司／品牌</label><input name="brand" value="${esc(g.brand||'')}" maxlength="80"></div>
     <div><label>職稱</label><input name="title" value="${esc(g.title||'')}" maxlength="60"></div>
-    <div class="row" style="grid-column:1/-1"><button class="btn sm" data-esave="${esc(id)}">儲存</button><button class="btn g sm" data-ecancel="1">取消</button></div></div>`)}
+    <div style="grid-column:1/-1"><label>報到手機（完整號碼）</label><input name="ph" inputmode="tel" autocomplete="off" placeholder="讀取中…" disabled data-orig=""></div>
+    <p class="phn">只用來報到驗證，不會公開在名片上。有兩支以上可用逗號分開。改號碼不影響已報到綁定的手機。</p>
+    <div class="row" style="grid-column:1/-1"><button class="btn sm" data-esave="${esc(id)}">儲存</button><button class="btn g sm" data-ecancel="1">取消</button></div></div>`);
+  const pi=row.nextElementSibling.querySelector('[name=ph]');
+  FB.adminPhones(id).then(l=>{const t=l.join(', ');pi.value=t;pi.dataset.orig=t;pi.placeholder='例如 0912345678';pi.disabled=false})
+    .catch(e=>{pi.placeholder='讀取失敗：'+e.message})}
 function alertMsg(m){$('#list').insertAdjacentHTML('afterbegin',`<p class="err">${esc(m)}</p>`)}
 $('#q').addEventListener('input',()=>{page=1;draw()});
 $('#reload').addEventListener('click',load);
@@ -214,7 +243,7 @@ $('#add').addEventListener('submit',async e=>{e.preventDefault();const f=new For
   if(String(g.ph||'').replace(/\D/g,'').length<8){$('#amsg').textContent='請填寫賓客的完整手機號碼';return}
   g.id='W'+Date.now().toString(36).toUpperCase();g.pub=true;g.offer=[];g.seek=[];g.ind='企業服務';
   const btn=e.submitter;if(btn)btn.disabled=true;$('#amsg').textContent='新增中…';
-  try{const code=await FB.addGuest(g);$('#amsg').textContent=`已新增 ${g.name}（${tbl(g)}）`;$('#aqr').innerHTML='<div>'+qrHTML(g.id,code,g)+'</div>';e.target.reset();load()}
+  try{const code=await FB.addGuest(g);$('#amsg').textContent=`已新增 ${g.name}（${tbl(g)}）`;$('#aqr').innerHTML='<div>'+qrHTML(g.id,code,g)+'</div>';e.target.reset()}
   catch(err){$('#amsg').textContent='新增失敗：'+err.message}finally{if(btn)btn.disabled=false}});
 async function start(){
   const u=FB.adminUser();if(!u)return;
@@ -240,6 +269,23 @@ $('#imp').addEventListener('click',async()=>{const f=$('#csv').files[0];if(!f){$
     $('#imsg').textContent=`完成：${list.length} 位賓客的報到驗證資料已匯入`}
   catch(e){$('#imsg').textContent='匯入失敗：'+e.message}finally{$('#imp').disabled=false}});
 FB.whenAuth().then(u=>{if(u&&!u.isAnonymous)start()});
+{
+  // 網速燈號：每 10 秒向本站要一個小檔量來回時間（走 GitHub Pages，不用 Firebase 額度）
+  const net=$('#net'),lv=(l,t,ms)=>{net.dataset.lv=l;$('#netTxt').textContent=t;$('#netMs').textContent=ms};
+  const hist=[];
+  async function ping(){
+    if(!navigator.onLine){hist.length=0;lv('r','離線','請檢查 Wi-Fi／行動網路');return}
+    const t0=performance.now(),ac=new AbortController(),to=setTimeout(()=>ac.abort(),5000);
+    try{const r=await fetch('qr.js?ping='+Date.now(),{method:'HEAD',cache:'no-store',signal:ac.signal});if(!r.ok)throw 0;
+      hist.push(performance.now()-t0);if(hist.length>3)hist.shift();
+      const ms=Math.round(hist.reduce((a,b)=>a+b,0)/hist.length),dl=navigator.connection&&navigator.connection.downlink;
+      const extra=dl?`・約 ${dl} Mbps`:'';
+      if(ms<400)lv('g','順暢',`${ms} ms${extra}`);else if(ms<1200)lv('o','偏慢',`${ms} ms${extra}`);else lv('r','很慢',`${ms} ms${extra}`)}
+    catch(e){hist.length=0;lv('r','連不上','5 秒內沒有回應')}finally{clearTimeout(to)}
+  }
+  ping();setInterval(ping,10000);addEventListener('online',ping);addEventListener('offline',ping);
+  if(navigator.connection)navigator.connection.addEventListener('change',ping);
+}
 $('#out').addEventListener('click',async()=>{await FB.adminSignOut();location.reload()});
 }
 </script>
