@@ -474,7 +474,8 @@ body::before{background:linear-gradient(180deg,rgba(8,11,38,.86),rgba(8,11,38,.9
 <div class="imgbox pv" id="pv" hidden role="dialog" aria-label="賓客資料"><button type="button" class="x" data-pvclose aria-label="關閉">✕</button><div id="pvb"></div></div>
 <div class="imgbox" id="imgbox" hidden role="dialog" aria-label="現場桌次原圖"><p>合翼廳 60 桌・可放大查看</p><button type="button" class="x" data-imgclose aria-label="關閉">✕</button><img alt="大直典華合翼廳 60 桌現場配置圖" data-src="seatmap.jpg"></div>
 
-<script src="fb.js?v=20261217w"></script>
+<script src="fb.js?v=20261217x"></script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>caches.open('lg26-v1')).then(c=>{/* 第一次打開就把本頁用到的檔案存進離線快取 */const u=[location.href.split('#')[0],...performance.getEntriesByType('resource').map(e=>e.name)].filter(x=>(x.startsWith(location.origin)&&!/[?&]ping=/.test(x)&&!/\/ocr\//.test(x))||/fonts\.(googleapis|gstatic)\.com/.test(x));return Promise.all([...new Set(u)].map(x=>c.match(x).then(h=>h||c.add(x)).catch(()=>{})))}).catch(e=>console.warn(e))})</script>
 <script>
 {
 const IND=['品牌消費','科技 AI','行銷顧問','內容創作','電商零售','餐飲食品','金融投資','教育知識','設計創意','企業服務'];
@@ -611,11 +612,18 @@ function applyCards(list){
   const out=[];for(const b of BASE){const c=m.get(b.id);if(c&&c.removed)continue;const g={...b};if(c)for(const k of CK)if(c[k]!==undefined&&(k!=='name'||nameOK(c)))g[k]=c[k];const x=nz(g);if(c&&(c.offer!==undefined||c.seek!==undefined))x.own=1;out.push(x)}
   for(const c of list)if(c.added&&!c.removed&&!BASE.some(b=>b.id===c.id))out.push(nz(c));
   G=out;
+  const pc=ls.get('pend',null);if(pc){const g=G.find(x=>x.id===pc.id);if(g)Object.assign(g,pc.card)}
 }
+// 斷網時存的資料卡：先放手機，恢復網路自動上傳
+let flushing=false;
+function flushCard(){const pc=ls.get('pend',null);if(!pc||DEMO||flushing||!navigator.onLine||!window.FB)return;flushing=true;
+  FB.saveCard(pc.id,pc.card).then(()=>{const cur=ls.get('pend',null);if(cur&&cur.at===pc.at)localStorage.removeItem('lg26_pend');$('#saved').textContent='離線時暫存的資料卡已上傳，全場都看得到更新';toast('暫存的資料卡已上傳')},
+    err=>{console.warn(err);if(err&&err.code==='permission-denied'){localStorage.removeItem('lg26_pend');$('#saved').textContent='這份資料已綁定其他手機，無法修改，請洽服務台'}}).finally(()=>{flushing=false})}
+addEventListener('online',()=>{flushCard();refresh(true)});setInterval(flushCard,30000);
 function showNotice(t){for(const id of ['#note1','#note2']){const el=$(id);el.textContent=t||'';el.hidden=!t}}
 async function refresh(force){
   if(DEMO||syncing||(!force&&Date.now()-lastSync<180000))return;syncing=true;
-  try{const [cs,nt]=await Promise.all([FB.cards(),FB.notice().catch(()=>'')]);applyCards(cs);showNotice(nt);lastSync=Date.now();if(me){const g=G.find(x=>x.id===me.id),edit=!$('#v-card').hidden&&cardDirty;if(g&&edit)Object.assign(me,{t:g.t,main:g.main});else if(g)me=Object.assign({},g);render.keepForm=edit;try{render()}finally{render.keepForm=false}}}
+  try{const [cs,nt]=await Promise.all([FB.cards().then(c=>{ls.set('cards',c);return c},e=>{const c=ls.get('cards',null);if(c&&!lastSync)return c;throw e}),FB.notice().then(t=>{ls.set('nt',t);return t},()=>ls.get('nt',''))]);applyCards(cs);showNotice(nt);lastSync=Date.now();if(me){const g=G.find(x=>x.id===me.id),edit=!$('#v-card').hidden&&cardDirty;if(g&&edit)Object.assign(me,{t:g.t,main:g.main});else if(g)me=Object.assign({},g);render.keepForm=edit;try{render()}finally{render.keepForm=false}}}
   catch(e){console.warn(e)}finally{syncing=false}
 }
 (async()=>{
@@ -627,6 +635,7 @@ async function refresh(force){
   try{const r=await fetch('guests.json',{cache:'no-store'});if(r.ok){const j=await r.json();const l=(Array.isArray(j)?j:j.guests||[]).map(nz).filter(g=>g.name);if(l.length){G=l;BASE=l.map(g=>({...g}));DEMO=!window.FB;$('#demo').hidden=!DEMO}}}catch(e){}
   renderGate();
   const syncP=DEMO?Promise.resolve():refresh(true);
+  syncP.then(flushCard);
   if(!DEMO)$('#nSeat').textContent=G.reduce((n,g)=>n+(g.n||1),0);
   if(jm&&!DEMO){try{await joinIn(jm[1],claimP,syncP)}finally{$('#busy').className=''}return}
   $('#busy').className='';
@@ -738,9 +747,12 @@ $('#cardForm').addEventListener('submit',e=>{e.preventDefault();clearScan();
    if(card.bio.length>300){$('#saved').textContent='介紹加自訂欄位超過 300 字，請精簡一些';return}
    me.bio=joinBio(me.bio.split(CSEP)[0],cs.filter(c=>!c.h));ls.set('priv_'+me.id,pv)}
   if(DEMO){ls.set('me_'+me.id,card);render();$('#saved').textContent='已儲存，媒合推薦已更新';toast('已儲存');return}
-  const btn=e.submitter||$('#cardForm button[type=submit]');btn.disabled=true;$('#saved').textContent='儲存中…';
-  FB.saveCard(me.id,card).then(()=>{const g=G.find(x=>x.id===me.id);if(g)Object.assign(g,card);render();$('#saved').textContent='已儲存，全場都看得到更新';toast('已儲存')},
-    err=>{console.warn(err);$('#saved').textContent=err&&err.code==='permission-denied'?'這份資料已綁定其他手機，無法修改，請洽服務台':'儲存失敗，請檢查網路後再按一次'}).finally(()=>{btn.disabled=false})});
+  const btn=e.submitter||$('#cardForm button[type=submit]');
+  const keep=()=>{ls.set('pend',{id:me.id,card,at:Date.now()});const g=G.find(x=>x.id===me.id);if(g)Object.assign(g,card);render();$('#saved').textContent='目前網路不通，已先暫存在這支手機，恢復網路後會自動上傳';toast('已暫存，恢復網路後自動上傳')};
+  if(!navigator.onLine){keep();return}
+  btn.disabled=true;$('#saved').textContent='儲存中…';
+  FB.saveCard(me.id,card).then(()=>{localStorage.removeItem('lg26_pend')}).then(()=>{const g=G.find(x=>x.id===me.id);if(g)Object.assign(g,card);render();$('#saved').textContent='已儲存，全場都看得到更新';toast('已儲存')},
+    err=>{console.warn(err);if(err&&err.code==='permission-denied')$('#saved').textContent='這份資料已綁定其他手機，無法修改，請洽服務台';else keep()}).finally(()=>{btn.disabled=false})});
 $('#s').addEventListener('input',renderAll);
 $('#cardForm').addEventListener('input',()=>{cardDirty=true});$('#cardForm').addEventListener('click',e=>{if(e.target.closest('[data-tag],[data-addtag]'))cardDirty=true});
 $('#f-ind').addEventListener('change',e=>{const o=e.target.value===OTHER;$('#f-ind2').hidden=!o;if(o)$('#f-ind2').focus()});

@@ -11,7 +11,8 @@ import config from './config.js';
 const app = initializeApp(config);
 // 不預載 Google 登入彈窗元件（賓客用不到，省一次連線）；後台按 Google 登入時才載入
 const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
-const db = getFirestore(app);
+// 後台版會先設定 __lgMkDb（開啟本機離線快取）；前台用預設
+const db = (globalThis.__lgMkDb || getFirestore)(app);
 const EMU = config.projectId.startsWith('demo-');
 if (config.projectId.startsWith('demo-') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
@@ -156,11 +157,15 @@ const FB = {
     if (s.exists()) for (const [k, v] of Object.entries(s.data())) if (v && typeof v === 'object' && !(v instanceof Timestamp)) out[k] = { by: v.by || '', at: v.at && v.at.toDate ? v.at.toDate() : null };
     return out;
   },
-  async setVerify(gids, on) {
-    const u = auth.currentUser, by = (u && (u.email || '').replace(/@admin\.liongala$/, '')) || '';
+  async setVerify(gids, on) { return FB.setMark('__verify', gids, on); },
+  // 人工報到註記：secrets/__arrive（斷網時後台先存本機，恢復網路自動補傳）
+  async setArrive(gids, on) { return FB.setMark('__arrive', gids, on); },
+  adminBy() { const u = auth.currentUser; return (u && (u.email || '').replace(/@admin\.liongala$/, '')) || ''; },
+  async setMark(name, gids, on) {
+    const by = FB.adminBy();
     const d = {};
     for (const g of gids) d[g] = on ? { by, at: serverTimestamp() } : deleteField();
-    await setDoc(doc(db, 'secrets', '__verify'), d, { merge: true });
+    await setDoc(doc(db, 'secrets', name), d, { merge: true });
     return by;
   },
   // 報到驗證手機（存在 secrets，只有管理員讀得到，不公開）
