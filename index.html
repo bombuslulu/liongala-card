@@ -249,6 +249,23 @@ body::before{background:linear-gradient(180deg,rgba(8,11,38,.86),rgba(8,11,38,.9
 <style>#busy{position:fixed;inset:0;z-index:99;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(13,11,42,.92);color:#f3dfa9;font-size:18px;font-weight:700}#busy.on{display:flex}#busy i{width:44px;height:44px;border-radius:50%;border:4px solid rgba(243,223,169,.25);border-top-color:#f3dfa9;animation:bz .8s linear infinite}@keyframes bz{to{transform:rotate(360deg)}}</style>
 </head>
 <body>
+<!-- 開放開關：活動當天把 LG_OPEN 改成 true 即重新開放報到（後台 admin.html 不受影響） -->
+<script>window.LG_OPEN=false;</script>
+<style>#closed{position:fixed;inset:0;z-index:200;display:none;overflow:auto;background:radial-gradient(120% 60% at 50% 0%,#1c1660 0%,transparent 60%),#080b26;color:#eef0ff;font-family:"Noto Sans TC",system-ui,sans-serif}
+#closed.on{display:block}#closed .in{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:0 20px max(48px,env(safe-area-inset-bottom));text-align:center}
+#closed img{width:min(100% + 40px,820px);margin:0 -20px 4px;display:block;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+#closed .co{font:700 13px/1 "Noto Sans TC",sans-serif;letter-spacing:.3em;color:#e6c98a}
+#closed h1{font:700 clamp(26px,6vw,40px)/1.2 "Noto Serif TC",serif;color:#f6e6bd;margin:0;text-wrap:balance}
+#closed p{margin:0;max-width:30em;font-size:16px;color:#d8dbf5}#closed b{color:#f6e6bd}
+#closed a{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 24px;border-radius:999px;background:linear-gradient(180deg,#f3dfa9,#c9a55c);color:#1a1440;font-weight:700;text-decoration:none;margin-top:6px}</style>
+<div id="closed" role="dialog" aria-modal="true" aria-labelledby="closedT"><div class="in">
+  <img src="kv.jpg" alt="大獅之夜 THE LION GALA 主視覺">
+  <div class="co">SENZFOR × 大獅之夜</div>
+  <h1 id="closedT">AI 智能報到暨闊界整合系統<br>尚未開放</h1>
+  <p>系統將於 <b>2026.12.19（六）活動當天</b> 開放報到與名片交換。<br>大直典華 5F 雲翼羽翼廳，現場見！</p>
+  <a href="https://line.me/R/ti/p/%40490ptyly" target="_blank" rel="noopener">歡迎與 SENZFOR 團隊聯繫</a>
+</div></div>
+<script>if(!window.LG_OPEN){document.getElementById("closed").className="on";document.documentElement.style.overflow="hidden";if(/^#join=/.test(location.hash))history.replaceState(null,"",location.pathname+location.search)}</script>
 <div id="busy" role="status" aria-live="polite"><i></i><span>報到中，請稍候…</span></div>
 <script>if(/^#join=/.test(location.hash))document.getElementById("busy").className="on"</script>
 
@@ -508,7 +525,7 @@ async function claimAny(list,code){let other=0,bad=0;
   const k=Math.floor(Math.random()*list.length),order=list.map((_,i)=>list[(i+k)%list.length]);
   for(const c of order){const r=await FB.claim(c.id,code);if(r==='ok'||r==='mine')return{r,g:c};if(r==='other')other++;else bad++}
   return{r:bad?'bad':'other',n:other}}
-async function checkin(g,code){
+async function checkin(g,code){if(!window.LG_OPEN)return;
   if(DEMO)return enter(g);
   $('#err').textContent='確認中，請稍候幾秒…';const list=sibs(g);
   let x;try{x=await claimAny(list,code)}catch(e){console.warn(e);$('#err').textContent='網路不穩，請再試一次';return}
