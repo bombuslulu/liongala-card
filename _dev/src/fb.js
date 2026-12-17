@@ -1,7 +1,7 @@
 // 大獅之夜：Firebase 資料層（打包成 public/fb.js，掛在 window.FB）
 import { initializeApp } from 'firebase/app';
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserPopupRedirectResolver, connectAuthEmulator, signInAnonymously, signInWithCredential, signInWithEmailAndPassword, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
-import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, serverTimestamp, writeBatch, Timestamp, arrayUnion } from 'firebase/firestore/lite';
+import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, serverTimestamp, writeBatch, Timestamp, arrayUnion, deleteField } from 'firebase/firestore/lite';
 
 // 報到碼：工作人員產生，賓客掃 QR 或輸入即可報到（避開 0/O、1/I 等易混字）
 const JC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -148,6 +148,20 @@ const FB = {
     if (tk) b.set(doc(db, 'lookup', await lookupKey('t', tk)), { gids: arrayUnion(g.id) }, { merge: true });
     await b.commit();
     return join;
+  },
+  // 名單核對註記：存在 secrets/__verify（只有管理員讀寫），{ 賓客編號: { by, at } }
+  async verifs() {
+    const s = await getDoc(doc(db, 'secrets', '__verify'));
+    const out = {};
+    if (s.exists()) for (const [k, v] of Object.entries(s.data())) if (v && typeof v === 'object' && !(v instanceof Timestamp)) out[k] = { by: v.by || '', at: v.at && v.at.toDate ? v.at.toDate() : null };
+    return out;
+  },
+  async setVerify(gids, on) {
+    const u = auth.currentUser, by = (u && (u.email || '').replace(/@admin\.liongala$/, '')) || '';
+    const d = {};
+    for (const g of gids) d[g] = on ? { by, at: serverTimestamp() } : deleteField();
+    await setDoc(doc(db, 'secrets', '__verify'), d, { merge: true });
+    return by;
   },
   // 任何賓客的報到碼（沒有就產生一組）：工作人員出示 QR，賓客掃了直接報到
   async joinCode(gid) {

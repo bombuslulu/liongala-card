@@ -21,6 +21,14 @@ input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;bord
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .stat{display:flex;gap:18px;flex-wrap:wrap}.stat b{font-size:28px;color:var(--gold2);display:block}
 .stat span{color:var(--mut);font-size:14px}
+.vfl{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0}.vfl button{min-height:40px;padding:6px 16px;border-radius:999px;border:1px solid #6d74c9;background:transparent;color:#cdd1ff;font:inherit;font-size:15px;cursor:pointer}.vfl button[aria-pressed=true]{background:#6d74c9;color:#fff;font-weight:700}.vfl span{opacity:.8;margin-left:2px}
+.bulk{position:sticky;top:0;z-index:3;display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;padding:10px 0;background:var(--card);border-bottom:1px solid #2d2963}
+.bulk label,.g .pick{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.bulk input[type=checkbox],.g .pick input{width:22px;height:22px;min-height:0;accent-color:var(--gold)}
+.g .pick{margin-right:6px;vertical-align:middle}.g.on{background:rgba(201,165,92,.08)}
+.vbtn{min-height:36px;padding:4px 12px;border-radius:999px;border:1px solid #6d74c9;background:transparent;color:#cdd1ff;font-size:14px;font-weight:700;cursor:pointer}.vbtn[aria-pressed=true]{background:#6d74c9;color:#fff}
+.tag.v{border-color:#6d74c9;color:#cdd1ff}
+.tag{white-space:nowrap}@media(max-width:640px){#list .g{grid-template-columns:minmax(0,1fr)}#list .g .row{justify-content:flex-start}}
+.pager{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center;margin-top:12px}.pager button{min-width:40px;min-height:40px;border-radius:10px;border:1px solid #3b3678;background:#0f0d30;color:var(--ink);font:inherit;cursor:pointer}.pager button[aria-current=true]{background:var(--gold);color:#1a1440;font-weight:700;border-color:var(--gold)}.pager button:disabled{opacity:.4;cursor:default}.pager select{width:auto;min-height:40px}
 .g{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:10px 0;border-top:1px solid #2d2963}
 .g .m{color:var(--mut);font-size:14px}.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:999px;border:1px solid var(--gold);color:var(--gold2);margin-left:6px}
 .tag.off{border-color:var(--pink);color:var(--pink)}.tag.no{border-color:#555a8a;color:var(--mut)}
@@ -70,7 +78,10 @@ input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;bord
     <div class="card">
       <div class="row"><input id="q" placeholder="搜尋姓名、編號、手機、品牌、桌次" style="flex:1"><button class="btn g sm" id="reload">重新整理</button></div>
       <div class="ckf" id="ckf" role="group" aria-label="報到狀態篩選"><button type="button" data-ckf="all" aria-pressed="true">全部 <span id="cfA">0</span></button><button type="button" data-ckf="in" aria-pressed="false">已報到 <span id="cfI">0</span></button><button type="button" data-ckf="out" aria-pressed="false">未報到 <span id="cfO">0</span></button></div>
+      <div class="vfl" id="vfl" role="group" aria-label="名單核對篩選"><button type="button" data-vf="all" aria-pressed="true">核對：全部</button><button type="button" data-vf="yes" aria-pressed="false">已核對 <span id="vfY">0</span></button><button type="button" data-vf="no" aria-pressed="false">未核對 <span id="vfN">0</span></button></div>
+      <div class="bulk" id="bulk"><label><input type="checkbox" id="pickPage"> 全選本頁</label><span class="hint" id="nSel">已選 0 位</span><button type="button" class="btn sm" id="bVer" disabled>標記已核對</button><button type="button" class="btn g sm" id="bUnver" disabled>取消核對</button><button type="button" class="btn g sm" id="bClr" disabled>清除選取</button><span class="hint" id="bMsg" role="status"></span></div>
       <div id="list"></div>
+      <div class="pager" id="pager"></div>
     </div>
     <div class="card">
       <h2 style="margin:0 0 8px;font-size:20px">首頁公告</h2>
@@ -86,18 +97,18 @@ input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;bord
     </div>
   </div>
 </main>
-<script src="fb.js?v=20261215f"></script>
+<script src="fb.js?v=20261217v"></script>
 <script src="qr.js?v=20261215f"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let base=[],cards=new Map(),claims=new Map();
+let base=[],cards=new Map(),claims=new Map(),ver={},vf='all',page=1,PS=50;const sel=new Set();
 async function load(){
   $('#list').innerHTML='<p class="hint">載入中…</p>';
   try{
     const r=await fetch('guests.json',{cache:'no-store'});base=r.ok?await r.json():[];
-    const [c,k]=await Promise.all([FB.cards(),FB.claims()]);
+    const [c,k,vv]=await Promise.all([FB.cards(),FB.claims(),FB.verifs().catch(e=>{console.warn(e);return {}})]);ver=vv;
     cards=new Map(c.map(x=>[x.id,x]));claims=new Map(k.map(x=>[x.id,x]));
     for(const x of c)if(x.added&&!base.some(b=>b.id===x.id))base.push({id:x.id,name:x.name,t:x.t,main:x.main,added:true});
     draw();
@@ -111,17 +122,49 @@ function draw(){
   const nameOK=c=>!!(c.added||c.nameAdm||c.t!==undefined);
   const all=base.map(b=>{const c=cards.get(b.id)||{};return{...b,...c,id:b.id,name:nameOK(c)&&c.name?c.name:b.name}});
   const nIn=all.filter(g=>claims.has(g.id)).length;$('#cfA').textContent=all.length;$('#cfI').textContent=nIn;$('#cfO').textContent=all.length-nIn;
-  const rows=all.filter(g=>ckf==='all'||(ckf==='in')===claims.has(g.id)).filter(g=>!q||[g.id,g.name,g.brand,g.t,g.main?'主'+g.t:''].join(' ').toLowerCase().includes(q));
-  const show=rows.slice(0,100);
-  $('#list').innerHTML=`<p class="hint">符合 ${rows.length} 位${rows.length>100?'，先顯示前 100 位，請用搜尋縮小範圍':''}</p>`+show.map(g=>{
+  const nV=all.filter(g=>ver[g.id]).length;$('#vfY').textContent=nV;$('#vfN').textContent=all.length-nV;
+  const rows=all.filter(g=>ckf==='all'||(ckf==='in')===claims.has(g.id)).filter(g=>vf==='all'||(vf==='yes')===!!ver[g.id]).filter(g=>!q||[g.id,g.name,g.brand,g.t,g.main?'主'+g.t:''].join(' ').toLowerCase().includes(q));
+  const per=PS||rows.length||1,pages=Math.max(1,Math.ceil(rows.length/per));if(page>pages)page=pages;if(page<1)page=1;
+  const show=rows.slice((page-1)*per,page*per);pageIds=show.map(g=>g.id);
+  $('#list').innerHTML=`<p class="hint">符合 ${rows.length} 位${rows.length?`，第 ${(page-1)*per+1}–${(page-1)*per+show.length} 位`:''}</p>`+show.map(g=>{
     const k=claims.get(g.id),c=cards.get(g.id);
     const at=k&&k.at&&k.at.toDate?k.at.toDate().toLocaleString('zh-TW',{hour12:false}):'';
-    return `<div class="g"><div><b>${esc(g.name)}</b>${k?`<span class="tag">已綁定 ${esc(at)}</span>`:'<span class="tag no">未報到</span>'}${c&&c.removed?'<span class="tag off">已隱藏</span>':''}${g.added?'<span class="tag">現場新增</span>':''}
+    const v=ver[g.id],vt=v?(v.by?esc(v.by)+' ':'')+(v.at?esc(v.at.toLocaleString('zh-TW',{hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})):''):'';
+    return `<div class="g${sel.has(g.id)?' on':''}"><div><label class="pick"><input type="checkbox" data-pick="${esc(g.id)}"${sel.has(g.id)?' checked':''} aria-label="選取 ${esc(g.name)}"></label><b>${esc(g.name)}</b>${v?`<span class="tag v">✓ 已核對${vt?'・'+vt:''}</span>`:''}${k?`<span class="tag">已綁定 ${esc(at)}</span>`:'<span class="tag no">未報到</span>'}${c&&c.removed?'<span class="tag off">已隱藏</span>':''}${g.added?'<span class="tag">現場新增</span>':''}
       <div class="m">${esc(g.id)}・${g.t?(g.main?'主桌 ':'第 ')+esc(g.t)+(g.main?'':' 桌'):'桌次未定'}${g.brand?'・'+esc(g.brand):''}${g.n>1?'・'+g.n+' 位':''}</div></div>
-      <div class="row"><button class="btn g sm" data-qr="${esc(g.id)}">報到 QR</button><button class="btn g sm" data-edit="${esc(g.id)}">編輯</button>${k?`<button class="btn g sm" data-unbind="${esc(g.id)}">解除綁定</button>`:''}${c&&c.removed?`<button class="btn g sm" data-restore="${esc(g.id)}">還原</button>`:`<button class="btn d sm" data-hide="${esc(g.id)}">隱藏名片</button>`}</div></div>`}).join('');
+      <div class="row"><button type="button" class="vbtn" data-ver="${esc(g.id)}" aria-pressed="${!!v}">${v?'✓ 已核對':'核對'}</button><button class="btn g sm" data-qr="${esc(g.id)}">報到 QR</button><button class="btn g sm" data-edit="${esc(g.id)}">編輯</button>${k?`<button class="btn g sm" data-unbind="${esc(g.id)}">解除綁定</button>`:''}${c&&c.removed?`<button class="btn g sm" data-restore="${esc(g.id)}">還原</button>`:`<button class="btn d sm" data-hide="${esc(g.id)}">隱藏名片</button>`}</div></div>`}).join('');
+  drawPager(pages);syncBulk();
 }
+let pageIds=[];
+function drawPager(pages){
+  if(pages<=1&&PS){$('#pager').innerHTML=sizeSel();return}
+  const nums=[];for(let i=1;i<=pages;i++)if(i===1||i===pages||Math.abs(i-page)<=2)nums.push(i);else if(nums[nums.length-1]!=='…')nums.push('…');
+  $('#pager').innerHTML=`<button type="button" data-pg="${page-1}"${page<=1?' disabled':''} aria-label="上一頁">‹</button>`+nums.map(n=>n==='…'?'<span class="hint">…</span>':`<button type="button" data-pg="${n}"${n===page?' aria-current="true"':''}>${n}</button>`).join('')+`<button type="button" data-pg="${page+1}"${page>=pages?' disabled':''} aria-label="下一頁">›</button>`+sizeSel();
+}
+function sizeSel(){return `<select id="ps" aria-label="每頁顯示">${[[50,'每頁 50 位'],[100,'每頁 100 位'],[0,'全部顯示']].map(([v,n])=>`<option value="${v}"${v===PS?' selected':''}>${n}</option>`).join('')}</select>`}
+function syncBulk(){
+  $('#nSel').textContent='已選 '+sel.size+' 位';['#bVer','#bUnver','#bClr'].forEach(s=>$(s).disabled=!sel.size);
+  const pc=$('#pickPage');pc.checked=pageIds.length>0&&pageIds.every(id=>sel.has(id));pc.indeterminate=!pc.checked&&pageIds.some(id=>sel.has(id));
+}
+async function markVerify(ids,on){
+  $('#bMsg').textContent='儲存中…';
+  try{const by=await FB.setVerify(ids,on);for(const id of ids){if(on)ver[id]={by,at:new Date()};else delete ver[id]}
+    $('#bMsg').textContent=(on?'已標記核對 ':'已取消核對 ')+ids.length+' 位';draw();return true}
+  catch(err){$('#bMsg').textContent='';alertMsg('核對註記儲存失敗：'+err.message);return false}
+}
+document.addEventListener('change',e=>{
+  const c=e.target;
+  if(c.dataset&&c.dataset.pick){c.checked?sel.add(c.dataset.pick):sel.delete(c.dataset.pick);c.closest('.g').classList.toggle('on',c.checked);syncBulk();return}
+  if(c.id==='pickPage'){for(const id of pageIds)c.checked?sel.add(id):sel.delete(id);draw();return}
+  if(c.id==='ps'){PS=+c.value;page=1;draw()}
+});
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.pg){page=+b.dataset.pg;draw();$('#bulk').scrollIntoView({block:'start'});return}
+  if(b.dataset.vf){vf=b.dataset.vf;page=1;document.querySelectorAll('#vfl [data-vf]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw();return}
+  if(b.dataset.ver){const id=b.dataset.ver;b.disabled=true;await markVerify([id],!ver[id]);b.disabled=false;return}
+  if(b.id==='bVer'||b.id==='bUnver'){const ids=[...sel];b.disabled=true;if(await markVerify(ids,b.id==='bVer')){sel.clear();draw()}else b.disabled=false;return}
+  if(b.id==='bClr'){sel.clear();draw();return}
   if(b.dataset.edit){openEdit(b.dataset.edit,b);return}
   if(b.dataset.qr){const id=b.dataset.qr,row=b.closest('.g');b.disabled=true;
     try{const code=await FB.joinCode(id),g={...(base.find(x=>x.id===id)||{}),...(cards.get(id)||{})};
@@ -152,9 +195,9 @@ function openEdit(id,btn){const b=base.find(x=>x.id===id)||{},c=cards.get(id)||{
     <div><label>職稱</label><input name="title" value="${esc(g.title||'')}" maxlength="60"></div>
     <div class="row" style="grid-column:1/-1"><button class="btn sm" data-esave="${esc(id)}">儲存</button><button class="btn g sm" data-ecancel="1">取消</button></div></div>`)}
 function alertMsg(m){$('#list').insertAdjacentHTML('afterbegin',`<p class="err">${esc(m)}</p>`)}
-$('#q').addEventListener('input',draw);
+$('#q').addEventListener('input',()=>{page=1;draw()});
 $('#reload').addEventListener('click',load);
-$('#ckf').addEventListener('click',e=>{const b=e.target.closest('[data-ckf]');if(!b)return;ckf=b.dataset.ckf;document.querySelectorAll('#ckf [data-ckf]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()});
+$('#ckf').addEventListener('click',e=>{const b=e.target.closest('[data-ckf]');if(!b)return;ckf=b.dataset.ckf;page=1;document.querySelectorAll('#ckf [data-ckf]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()});
 const tbl=g=>g.t?(g.main?'主桌 '+g.t:'第 '+g.t+' 桌'):'桌次未定';
 const parseT=v=>{const tb=String(v||'').replace(/\s/g,''),m=tb.match(/^主(?:桌)?(\d+)$/);return{t:m?+m[1]:(+tb.replace(/桌$/,'')||0),main:!!m}};
 function qrHTML(id,code,g){
