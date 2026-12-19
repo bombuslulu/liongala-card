@@ -82,6 +82,11 @@ const FB = {
     catch (e) { if (e.code !== 'permission-denied') throw e; }
     return (await look()) || 'bad';
   },
+  // 共用報到：已被其他手機綁定時，用姓名＋手機驗證通過的手機也能改資料卡（主桌除外，由前台判斷）
+  async share(gid, code) {
+    const u = await ready();
+    await setDoc(doc(db, 'shares', gid + '_' + u.uid), { gid, uid: u.uid, code: nq(code), at: serverTimestamp() });
+  },
   async isMine(gid) {
     const u = await ready();
     try { const s = await getDoc(doc(db, 'claims', gid)); return s.exists() && s.data().uid === u.uid; }

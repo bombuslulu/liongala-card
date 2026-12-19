@@ -10,8 +10,9 @@ service cloud.firestore {
     }
     function signedIn() { return request.auth != null; }
     function ownerOf(gid) {
-      return exists(/databases/$(database)/documents/claims/$(gid))
-        && get(/databases/$(database)/documents/claims/$(gid)).data.uid == request.auth.uid;
+      return (exists(/databases/$(database)/documents/claims/$(gid))
+        && get(/databases/$(database)/documents/claims/$(gid)).data.uid == request.auth.uid)
+        || exists(/databases/$(database)/documents/shares/$(gid + '_' + request.auth.uid));
     }
     function str(v, n) { return v is string && v.size() <= n; }
     function tags(v) { return v is list && v.size() <= 14; }
@@ -54,6 +55,20 @@ service cloud.firestore {
         && (get(/databases/$(database)/documents/secrets/$(gid)).data.get('open', false) == true
             || request.resource.data.code in get(/databases/$(database)/documents/secrets/$(gid)).data.get('codes', []));
       allow delete: if isAdmin();
+    }
+
+    // 共用報到：已被綁定的賓客，其他手機用正確手機號碼驗證後也可修改資料卡（文件編號＝賓客編號_uid）
+    match /shares/{sid} {
+      allow get: if signedIn() && (resource == null || resource.data.uid == request.auth.uid || isAdmin());
+      allow list, delete: if isAdmin();
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['gid','uid','code','at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.gid is string
+        && sid == request.resource.data.gid + '_' + request.auth.uid
+        && exists(/databases/$(database)/documents/secrets/$(request.resource.data.gid))
+        && request.resource.data.code is string
+        && request.resource.data.code in get(/databases/$(database)/documents/secrets/$(request.resource.data.gid)).data.get('codes', []);
     }
 
     // 驗證資料：任何人都讀不到，只給規則比對用

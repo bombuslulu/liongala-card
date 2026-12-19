@@ -479,7 +479,7 @@ body::before{background:linear-gradient(180deg,rgba(8,11,38,.86),rgba(8,11,38,.9
 <div class="imgbox pv" id="pv" hidden role="dialog" aria-label="賓客資料"><button type="button" class="x" data-pvclose aria-label="關閉">✕</button><div id="pvb"></div></div>
 <div class="imgbox" id="imgbox" hidden role="dialog" aria-label="現場桌次原圖"><p>合翼廳 60 桌・可放大查看</p><button type="button" class="x" data-imgclose aria-label="關閉">✕</button><img alt="大直典華合翼廳 60 桌現場配置圖" data-src="seatmap.jpg"></div>
 
-<script src="fb.js?v=20261219a"></script>
+<script src="fb.js?v=20261219b"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>caches.open('lg26-v1')).then(c=>{/* 第一次打開就把本頁用到的檔案存進離線快取 */const u=[location.href.split('#')[0],...performance.getEntriesByType('resource').map(e=>e.name)].filter(x=>(x.startsWith(location.origin)&&!/[?&]ping=/.test(x)&&!/\/ocr\//.test(x))||/fonts\.(googleapis|gstatic)\.com/.test(x));return Promise.all([...new Set(u)].map(x=>c.match(x).then(h=>h||c.add(x)).catch(()=>{})))}).catch(e=>console.warn(e))})</script>
 <script>
 {
@@ -533,7 +533,7 @@ async function claimAny(list,code){let other=0,bad=0;
   const k=Math.floor(Math.random()*list.length),order=list.map((_,i)=>list[(i+k)%list.length]);
   for(const c of order){const r=await FB.claim(c.id,code);if(r==='ok'||r==='mine')return{r,g:c};if(r==='other')other++;else bad++}
   // 已被其他手機報到：只要姓名＋手機正確，仍讓這支手機進入（共用報到，資料卡由第一支手機修改）
-  if(other&&code){const ids=await FB.lookup('p',code).catch(()=>[]);const g=list.find(c=>ids.includes(c.id));if(g)return{r:'shared',g}}
+  if(other&&code){const ids=await FB.lookup('p',code).catch(()=>[]);const g=list.find(c=>ids.includes(c.id));if(g){if(!g.main)await FB.share(g.id,code).catch(e=>console.warn(e));return{r:'shared',g}}}
   return{r:bad?'bad':'other',n:other}}
 async function checkin(g,code){if(!window.LG_OPEN)return;
   if(!DEMO&&!(await openNow())){window.LG_OPEN=false;lgClosed(true);waitOpen();return}  // 後台剛關閉報到
@@ -778,7 +778,7 @@ $('#cardForm').addEventListener('submit',e=>{e.preventDefault();clearScan();
   if(!navigator.onLine){keep();return}
   btn.disabled=true;$('#saved').textContent='儲存中…';
   FB.saveCard(me.id,card).then(()=>{localStorage.removeItem('lg26_pend')}).then(()=>{const g=G.find(x=>x.id===me.id);if(g)Object.assign(g,card);render();$('#saved').textContent='已儲存，全場都看得到更新';toast('已儲存')},
-    err=>{console.warn(err);if(err&&err.code==='permission-denied')$('#saved').textContent='這份資料卡由第一支報到的手機管理，這支手機只能瀏覽；要修改請用第一支手機，或洽服務台';else keep()}).finally(()=>{btn.disabled=false})});
+    err=>{console.warn(err);if(err&&err.code==='permission-denied')$('#saved').textContent=me.main?'主桌賓客的資料卡由第一支報到的手機管理，這支手機只能瀏覽；要修改請用第一支手機，或洽服務台':'這支手機還沒有修改權限，請按「不是本人？重新報到」用姓名＋手機再報到一次，或洽服務台';else keep()}).finally(()=>{btn.disabled=false})});
 $('#s').addEventListener('input',renderAll);
 $('#cardForm').addEventListener('input',()=>{cardDirty=true});$('#cardForm').addEventListener('click',e=>{if(e.target.closest('[data-tag],[data-addtag]'))cardDirty=true});
 $('#f-ind').addEventListener('change',e=>{const o=e.target.value===OTHER;$('#f-ind2').hidden=!o;if(o)$('#f-ind2').focus()});
