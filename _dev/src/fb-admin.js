@@ -25,3 +25,6 @@ FB.watch = (h) => {
   marks('__arrive', h.arrive || (() => {}));
   return () => offs.forEach(f => f());
 };
+
+// 報到開關即時狀態（後台顯示用）
+FB.watchOpen = (cb, err) => onSnapshot(doc(db, 'site', 'main'), { includeMetadataChanges: true }, s => cb(s.exists() && s.data().open === true, s.metadata.hasPendingWrites), err);

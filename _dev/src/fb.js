@@ -113,6 +113,9 @@ const FB = {
     return s.docs.map(d => ({ id: d.id, ...d.data() }));
   },
   async notice() { await ready(); const s = await getDoc(doc(db, 'site', 'main')); return s.exists() ? (s.data().notice || '') : ''; },
+  // 報到開關：site/main.open（後台切換；只有管理員能寫）
+  async siteOpen() { await ready(); const s = await getDoc(doc(db, 'site', 'main')); return s.exists() && s.data().open === true; },
+  setOpen: on => setDoc(doc(db, 'site', 'main'), { open: !!on, openAt: serverTimestamp() }, { merge: true }),
   setNotice: t => setDoc(doc(db, 'site', 'main'), { notice: String(t || ''), at: serverTimestamp() }, { merge: true }),
   adminSaveCard: (gid, d) => putCard(gid, d),
   unbind: gid => deleteDoc(doc(db, 'claims', gid)),
