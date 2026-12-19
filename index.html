@@ -532,8 +532,8 @@ async function claimAny(list,code){let other=0,bad=0;
   const own=ls.get('own',null),o=list.find(c=>c.id===own);if(o&&await FB.isMine(o.id))return{r:'mine',g:o};
   const k=Math.floor(Math.random()*list.length),order=list.map((_,i)=>list[(i+k)%list.length]);
   for(const c of order){const r=await FB.claim(c.id,code);if(r==='ok'||r==='mine')return{r,g:c};if(r==='other')other++;else bad++}
-  // 已被其他手機報到：只要姓名＋手機正確，仍讓這支手機進入（共用報到，資料卡由第一支手機修改）
-  if(other&&code){const ids=await FB.lookup('p',code).catch(()=>[]);const g=list.find(c=>ids.includes(c.id));if(g){if(!g.main)await FB.share(g.id,code).catch(e=>console.warn(e));return{r:'shared',g}}}
+  // 已被其他手機報到：只要姓名＋手機正確，仍讓這支手機進入，也可修改資料卡（共用報到）
+  if(other&&code){const ids=await FB.lookup('p',code).catch(()=>[]);const g=list.find(c=>ids.includes(c.id));if(g){ls.set('scode',code);await FB.share(g.id,code).catch(e=>console.warn(e));return{r:'shared',g}}}
   return{r:bad?'bad':'other',n:other}}
 async function checkin(g,code){if(!window.LG_OPEN)return;
   if(!DEMO&&!(await openNow())){window.LG_OPEN=false;lgClosed(true);waitOpen();return}  // 後台剛關閉報到
@@ -778,7 +778,11 @@ $('#cardForm').addEventListener('submit',e=>{e.preventDefault();clearScan();
   if(!navigator.onLine){keep();return}
   btn.disabled=true;$('#saved').textContent='儲存中…';
   FB.saveCard(me.id,card).then(()=>{localStorage.removeItem('lg26_pend')}).then(()=>{const g=G.find(x=>x.id===me.id);if(g)Object.assign(g,card);render();$('#saved').textContent='已儲存，全場都看得到更新';toast('已儲存')},
-    err=>{console.warn(err);if(err&&err.code==='permission-denied')$('#saved').textContent=me.main?'主桌賓客的資料卡由第一支報到的手機管理，這支手機只能瀏覽；要修改請用第一支手機，或洽服務台':'這支手機還沒有修改權限，請按「不是本人？重新報到」用姓名＋手機再報到一次，或洽服務台';else keep()}).finally(()=>{btn.disabled=false})});
+    async err=>{console.warn(err);
+      if(err&&err.code==='permission-denied'){const sc=ls.get('scode',null);
+        if(sc){try{await FB.share(me.id,sc);await FB.saveCard(me.id,card);localStorage.removeItem('lg26_pend');const g=G.find(x=>x.id===me.id);if(g)Object.assign(g,card);render();$('#saved').textContent='已儲存，全場都看得到更新';toast('已儲存');return}catch(e){console.warn(e)}}
+        $('#saved').textContent='這支手機還沒有修改權限，請按「不是本人？重新報到」用姓名＋手機再報到一次，或洽服務台'}
+      else keep()}).finally(()=>{btn.disabled=false})});
 $('#s').addEventListener('input',renderAll);
 $('#cardForm').addEventListener('input',()=>{cardDirty=true});$('#cardForm').addEventListener('click',e=>{if(e.target.closest('[data-tag],[data-addtag]'))cardDirty=true});
 $('#f-ind').addEventListener('change',e=>{const o=e.target.value===OTHER;$('#f-ind2').hidden=!o;if(o)$('#f-ind2').focus()});
