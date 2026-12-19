@@ -252,8 +252,8 @@ body::before{background:linear-gradient(180deg,rgba(8,11,38,.86),rgba(8,11,38,.9
 <style>#busy{position:fixed;inset:0;z-index:99;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(13,11,42,.92);color:#f3dfa9;font-size:18px;font-weight:700}#busy.on{display:flex}#busy i{width:44px;height:44px;border-radius:50%;border:4px solid rgba(243,223,169,.25);border-top-color:#f3dfa9;animation:bz .8s linear infinite}@keyframes bz{to{transform:rotate(360deg)}}</style>
 </head>
 <body>
-<!-- 開放開關：活動當天把 LG_OPEN 改成 true 即重新開放報到（後台 admin.html 不受影響） -->
-<script>window.LG_OPEN=false;</script>
+<!-- 報到開關：由後台 admin.html「賓客報到開關」控制（Firestore site/main.open）。先用本機記住的上次狀態，載入後再向雲端確認 -->
+<script>window.LG_OPEN=localStorage.getItem('lg26_open')==='1';</script>
 <style>#closed{position:fixed;inset:0;z-index:200;display:none;overflow:auto;background:radial-gradient(120% 60% at 50% 0%,#1c1660 0%,transparent 60%),#080b26;color:#eef0ff;font-family:"Noto Sans TC",system-ui,sans-serif}
 #closed.on{display:block}#closed .in{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:0 20px max(48px,env(safe-area-inset-bottom));text-align:center}
 #closed img{width:min(100% + 40px,820px);margin:0 -20px 4px;display:block;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
@@ -266,12 +266,14 @@ body::before{background:linear-gradient(180deg,rgba(8,11,38,.86),rgba(8,11,38,.9
   <div class="co">SENZFOR × 大獅之夜</div>
   <h1 id="closedT">AI 智能報到暨闊界整合系統<br>尚未開放</h1>
   <p>系統將於 <b>2026.12.19（六）活動當天</b> 開放報到與名片交換。<br>大直典華 5F 雲翼羽翼廳，現場見！</p>
+  <p id="closedWait" style="font-size:14px;color:#c9cdf0">開放後此頁會自動進入報到，無需重新整理。</p>
+  <button type="button" id="closedRe" hidden style="min-height:44px;padding:8px 20px;border-radius:999px;border:1px solid #c9a55c;background:transparent;color:#f6e6bd;font:inherit;font-size:15px;cursor:pointer">重新檢查是否開放</button>
   <a href="https://line.me/R/ti/p/%40490ptyly" target="_blank" rel="noopener">歡迎與 SENZFOR 團隊聯繫</a>
   <p class="devnote" style="color:#c9cdf0">SENZFOR 為本報到系統的開發廠商，並非「大獅之夜」活動主辦單位；活動與座位安排等相關事宜請洽活動主辦單位。</p><p class="devnote pnote">賓客名單及名片資料僅供「大獅之夜」活動賓客交流使用；未經當事人同意，請勿轉傳、蒐集或作為行銷等其他用途。</p>
 </div></div>
-<script>if(!window.LG_OPEN){document.getElementById("closed").className="on";document.documentElement.style.overflow="hidden";if(/^#join=/.test(location.hash))history.replaceState(null,"",location.pathname+location.search)}</script>
+<script>function lgClosed(on){document.getElementById("closed").className=on?"on":"";document.documentElement.style.overflow=on?"hidden":""}if(!window.LG_OPEN)lgClosed(true)</script>
 <div id="busy" role="status" aria-live="polite"><i></i><span>報到中，請稍候…</span></div>
-<script>if(/^#join=/.test(location.hash))document.getElementById("busy").className="on"</script>
+<script>if(window.LG_OPEN&&/^#join=/.test(location.hash))document.getElementById("busy").className="on"</script>
 
 <!-- 報到前 -->
 <section id="gate">
@@ -477,7 +479,7 @@ body::before{background:linear-gradient(180deg,rgba(8,11,38,.86),rgba(8,11,38,.9
 <div class="imgbox pv" id="pv" hidden role="dialog" aria-label="賓客資料"><button type="button" class="x" data-pvclose aria-label="關閉">✕</button><div id="pvb"></div></div>
 <div class="imgbox" id="imgbox" hidden role="dialog" aria-label="現場桌次原圖"><p>合翼廳 60 桌・可放大查看</p><button type="button" class="x" data-imgclose aria-label="關閉">✕</button><img alt="大直典華合翼廳 60 桌現場配置圖" data-src="seatmap.jpg"></div>
 
-<script src="fb.js?v=20261217x"></script>
+<script src="fb.js?v=20261219a"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>caches.open('lg26-v1')).then(c=>{/* 第一次打開就把本頁用到的檔案存進離線快取 */const u=[location.href.split('#')[0],...performance.getEntriesByType('resource').map(e=>e.name)].filter(x=>(x.startsWith(location.origin)&&!/[?&]ping=/.test(x)&&!/\/ocr\//.test(x))||/fonts\.(googleapis|gstatic)\.com/.test(x));return Promise.all([...new Set(u)].map(x=>c.match(x).then(h=>h||c.add(x)).catch(()=>{})))}).catch(e=>console.warn(e))})</script>
 <script>
 {
@@ -532,6 +534,7 @@ async function claimAny(list,code){let other=0,bad=0;
   for(const c of order){const r=await FB.claim(c.id,code);if(r==='ok'||r==='mine')return{r,g:c};if(r==='other')other++;else bad++}
   return{r:bad?'bad':'other',n:other}}
 async function checkin(g,code){if(!window.LG_OPEN)return;
+  if(!DEMO&&!(await openNow())){window.LG_OPEN=false;lgClosed(true);waitOpen();return}  // 後台剛關閉報到
   if(DEMO)return enter(g);
   $('#err').textContent='確認中，請稍候幾秒…';const list=sibs(g);
   let x;try{x=await claimAny(list,code)}catch(e){console.warn(e);$('#err').textContent='網路不穩，請再試一次';return}
@@ -629,7 +632,24 @@ async function refresh(force){
   try{const [cs,nt]=await Promise.all([FB.cards().then(c=>{ls.set('cards',c);return c},e=>{const c=ls.get('cards',null);if(c&&!lastSync)return c;throw e}),FB.notice().then(t=>{ls.set('nt',t);return t},()=>ls.get('nt',''))]);applyCards(cs);showNotice(nt);lastSync=Date.now();if(me){const g=G.find(x=>x.id===me.id),edit=!$('#v-card').hidden&&cardDirty;if(g&&edit)Object.assign(me,{t:g.t,main:g.main});else if(g)me=Object.assign({},g);render.keepForm=edit;try{render()}finally{render.keepForm=false}}}
   catch(e){console.warn(e)}finally{syncing=false}
 }
+// 報到開關：向雲端確認是否開放。未開放時停在提示頁，每 45 秒（頁面在前景時）確認一次，開放就自動進入
+async function openNow(){
+  if(!window.FB)return true;  // 示範模式
+  try{const on=await Promise.race([FB.siteOpen(),new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout')),8000))]);localStorage.setItem('lg26_open',on?'1':'0');return on}
+  catch(e){console.warn(e);return window.LG_OPEN}  // 連不上：沿用上次狀態
+}
+function waitOpen(){
+  if(waitOpen.on)return;waitOpen.on=true;
+  let n=0,busy=false,last=Date.now();
+  const chk=async()=>{if(busy)return;busy=true;last=Date.now();try{if(await openNow())location.reload()}finally{busy=false}};
+  const t=setInterval(()=>{if(document.hidden)return;if(++n>40){clearInterval(t);$('#closedWait').hidden=true;$('#closedRe').hidden=false;return}chk()},45000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-last>15000)chk()});
+  $('#closedRe').addEventListener('click',async()=>{$('#closedRe').textContent='檢查中…';await chk();$('#closedRe').textContent='尚未開放，稍後再試'});
+}
 (async()=>{
+  const isOpen=await openNow();
+  window.LG_OPEN=isOpen;lgClosed(!isOpen);
+  if(!isOpen){$('#busy').className='';waitOpen();return}
   // 掃 QR 報到：一開頁就同時送出綁定，不等名單與雲端同步
   const jm=location.hash.match(/^#join=([\w-]+)\.([A-Za-z0-9]+)$/);
   if(jm)history.replaceState(null,'',location.pathname+location.search);

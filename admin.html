@@ -27,6 +27,8 @@ input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;bord
 .g .pick{margin-right:6px;vertical-align:middle}.g.on{background:rgba(201,165,92,.08)}
 .vbtn{min-height:36px;padding:4px 12px;border-radius:999px;border:1px solid #6d74c9;background:transparent;color:#cdd1ff;font-size:14px;font-weight:700;cursor:pointer}.vbtn[aria-pressed=true]{background:#6d74c9;color:#fff}
 .tag.v{border-color:#6d74c9;color:#cdd1ff}
+.opst{font-size:18px;font-weight:700;color:var(--mut)}.opst[data-on=y]{color:var(--gold2)}.opst[data-on=n]{color:var(--pink)}
+#opBtn.off{background:transparent;border:1px solid var(--pink);color:var(--pink)}
 .tag{white-space:nowrap}@media(max-width:640px){#list .g{grid-template-columns:minmax(0,1fr)}#list .g .row{justify-content:flex-start}}
 .pager{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center;margin-top:12px}.pager button{min-width:40px;min-height:40px;border-radius:10px;border:1px solid #3b3678;background:#0f0d30;color:var(--ink);font:inherit;cursor:pointer}.pager button[aria-current=true]{background:var(--gold);color:#1a1440;font-weight:700;border-color:var(--gold)}.pager button:disabled{opacity:.4;cursor:default}.pager select{width:auto;min-height:40px}
 .g{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:10px 0;border-top:1px solid #2d2963}
@@ -70,6 +72,13 @@ input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;bord
       <div class="row" style="justify-content:space-between"><span class="hint" id="who"></span><button class="btn g sm" id="out">登出</button></div>
       <div class="stat" style="margin-top:8px"><div><b id="nAll">0</b><span>位賓客</span></div><div><b id="nBound">0</b><span>已報到綁定</span></div><div><b id="nEdit">0</b><span>已修改名片</span></div><div><b id="nHide">0</b><span>已隱藏</span></div></div>
     </div>
+    <div class="card" id="openCard">
+      <div class="row" style="justify-content:space-between;gap:12px">
+        <div><h2 style="margin:0 0 4px;font-size:20px">賓客報到開關</h2><div id="opState" class="opst" data-on="">讀取中…</div></div>
+        <button type="button" class="btn" id="opBtn" disabled>…</button>
+      </div>
+      <p class="hint" id="opMsg" style="margin:8px 0 0">關閉時，賓客打開網頁只會看到「尚未開放」；打開後，賓客的頁面會在 1 分鐘內自動進入報到。</p>
+    </div>
     <div class="card" id="addCard">
       <h2 style="margin:0 0 8px;font-size:20px">現場新增賓客</h2>
       <p class="hint" style="margin-top:0">桌號由這裡決定，賓客自己改不到。新增後會出現報到 QR，請賓客用手機掃描，就會直接完成報到並打開「我的資料卡」填寫公司、職稱等資料。</p>
@@ -107,7 +116,7 @@ input,select{min-height:44px;width:100%;padding:8px 12px;border-radius:10px;bord
     </div>
   </div>
 </main>
-<script src="fb-admin.js?v=20261217x"></script>
+<script src="fb-admin.js?v=20261219a"></script>
 <script src="qr.js?v=20261215f"></script>
 <script>
 {
@@ -269,12 +278,24 @@ async function start(){
   if(ok===null)ok=localStorage.getItem(AK)===u.uid;  // 斷網：這台裝置之前登入過管理員就放行（資料仍受雲端規則保護）
   if(!ok){$('#lerr').textContent=navigator.onLine?'這個帳號沒有管理權限':'目前離線，這台裝置還沒登入過後台，請先連網登入一次';if(navigator.onLine)await FB.adminSignOut();return}
   try{localStorage.setItem(AK,u.uid)}catch(e){}
-  $('#login').hidden=true;$('#panel').hidden=false;$('#who').textContent='已登入管理後台';load();FB.notice().then(t=>{$('#nt').value=t}).catch(()=>{});
+  $('#login').hidden=true;$('#panel').hidden=false;$('#who').textContent='已登入管理後台';load();FB.notice().then(t=>{$('#nt').value=t}).catch(()=>{});watchOpen();
 }
 $('#gin').addEventListener('click',async()=>{$('#lerr').textContent='';$('#gin').disabled=true;
   try{await FB.adminSignIn();start()}catch(err){if(!/popup-closed|cancelled-popup/.test(err.code||''))$('#lerr').textContent='登入失敗：'+(err.code||err.message)}finally{$('#gin').disabled=false}});
 $('#lform').addEventListener('submit',async e=>{e.preventDefault();$('#lerr').textContent='';$('#in').disabled=true;
   try{await FB.adminSignIn($('#lu').value,$('#lp').value);$('#lp').value='';start()}catch(err){$('#lerr').textContent=/invalid|wrong|not-found|credential/i.test(err.code||'')?'帳號或密碼錯誤':'登入失敗：'+(err.code||err.message)}finally{$('#in').disabled=false}});
+// 賓客報到開關（site/main.open）
+let opOn=null,opOff=null;
+function showOpen(on,pending){opOn=on;const st=$('#opState'),b=$('#opBtn');
+  st.dataset.on=on?'y':'n';st.textContent=on?'● 已開放報到':'● 尚未開放（賓客看到「尚未開放」）';
+  b.disabled=false;b.textContent=on?'關閉報到':'開放報到';b.classList.toggle('off',on);
+  if(pending)$('#opMsg').textContent='已在本機切換，網路恢復後自動送出'}
+function watchOpen(){if(opOff)opOff();opOff=FB.watchOpen(showOpen,e=>{$('#opState').textContent='讀取失敗：'+e.message})}
+$('#opBtn').addEventListener('click',async()=>{if(opOn===null)return;const to=!opOn;
+  if(!confirm(to?'確定開放賓客報到？':'確定關閉報到？賓客將看到「尚未開放」頁面。'))return;
+  $('#opBtn').disabled=true;$('#opMsg').textContent='切換中…';
+  try{await FB.setOpen(to);$('#opMsg').textContent=to?'已開放！賓客的頁面會在 1 分鐘內自動進入報到。':'已關閉。新打開網頁的賓客會看到「尚未開放」。'}
+  catch(e){$('#opMsg').textContent='切換失敗：'+e.message}finally{$('#opBtn').disabled=false}});
 $('#ntsave').addEventListener('click',async()=>{$('#ntmsg').textContent='儲存中…';try{await FB.setNotice($('#nt').value.trim());$('#ntmsg').textContent='已儲存，賓客重新整理後就會看到'}catch(e){$('#ntmsg').textContent='儲存失敗：'+e.message}});
 function parseCSV(t){t=t.replace(/^\uFEFF/,'');const rows=[];let row=[],f='',q=false;
   for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
