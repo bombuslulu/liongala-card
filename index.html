@@ -556,12 +556,14 @@ function enter(g){
 }
 const nq=v=>String(v||'').replace(/[\s\-－]/g,'').toUpperCase();
 // 工作人員出示的報到 QR（#join=編號.報到碼）：掃描即完成報到，直接進「我的資料卡」
-async function joinIn(id,claimP,syncP){
+async function joinIn(id,claimP,syncP,code){
   let r=await claimP,g=G.find(x=>x.id===id);
   if(!g){await syncP;g=G.find(x=>x.id===id)}
   if(r&&r.err){console.warn(r.err);$('#err').textContent='網路不穩，請再掃描一次';return}
   if(!g){$('#err').textContent='找不到這個報到連結的賓客，請洽現場報到處';return}
   if(r==='ok'||r==='mine'){$('#err').textContent='';enter(g);go('card');toast('報到完成！請填寫你的資料卡');return}
+  // 已在其他手機報到：報到碼正確就讓這支手機也進入並可修改（共用報到）
+  if(r==='other'&&code){try{await FB.share(id,code);ls.set('shared',id);ls.set('scode',code);$('#err').textContent='';enter(g);go('card');toast('報到完成！');return}catch(e){console.warn(e)}}
   $('#err').textContent=r==='other'?OTHER_MSG:'這個報到碼已失效，請洽現場報到處重新產生'}
 let pend=[];
 const OTHER_MSG='這個名字已在另一支手機完成報到。若那不是你，請到現場報到處，由工作人員協助轉移。';
@@ -663,7 +665,7 @@ function waitOpen(){
   const syncP=DEMO?Promise.resolve():refresh(true);
   syncP.then(flushCard);
   if(!DEMO)$('#nSeat').textContent=G.reduce((n,g)=>n+(g.n||1),0);
-  if(jm&&!DEMO){try{await joinIn(jm[1],claimP,syncP)}finally{$('#busy').className=''}return}
+  if(jm&&!DEMO){try{await joinIn(jm[1],claimP,syncP,nq(jm[2]))}finally{$('#busy').className=''}return}
   $('#busy').className='';
   // 已報到的手機：立刻進入，背景再確認綁定（被解除綁定才退回報到頁）
   const own=ls.get('own',null);let g=own&&G.find(x=>x.id===own);
