@@ -238,7 +238,7 @@ body::before{background:linear-gradient(180deg,rgba(8,11,38,.86),rgba(8,11,38,.9
 #v-explore .in{max-width:640px}
 /* 闊界媒合：推薦在左、生態網在右放大 */
 #v-match{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:0 28px;align-items:start}
-#v-match>.vip{grid-column:1/-1}
+#v-match>.vip,#v-match>.card{grid-column:1/-1}
 .web{max-height:none;max-width:860px}
 /* 我的資料卡：表單在左、收藏在右 */
 #v-card{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:0 28px;align-items:start}
@@ -367,19 +367,19 @@ body::before{background:linear-gradient(180deg,rgba(8,11,38,.86),rgba(8,11,38,.9
     </div>
 
     <div id="v-match" hidden>
-      <button type="button" class="vip" data-egg><span class="ic">✦</span><span><span class="a">賓客限定・專屬體驗</span><br><span class="b">SENZFOR 大獅之夜專屬體驗版</span><br><span class="c">會議 → 知識 → Agent，一條企業成長路徑</span></span><span class="go">→</span></button>
-      <div class="card">
-        <h2>闊界媒合</h2>
-        <p class="hint" style="margin:0 0 6px">推薦合作對象・依你的「我正在尋找」與對方的「我能提供」智能配對。</p><p class="pnote in snote">桌次與座位安排由活動主辦單位規劃，如有座位相關問題，請洽活動主辦單位或現場報到處。</p>
-        <div id="recs"></div>
-      </div>
-      <div class="card">
+      <div class="card" id="webCard">
         <h2>今晚的闊界生態網</h2>
         <p class="hint" style="margin:0 0 8px">依產業分群，有合作契合（一方能提供另一方在找的）就牽起一條線，每人只畫最契合的幾條。點任一位賓客聚焦他的連結。</p>
         <div class="chips" id="wf"><button type="button" class="chip" data-wf="all" aria-pressed="true">全場網絡</button><button type="button" class="chip" data-wf="me" aria-pressed="false">只看我的連結</button><button type="button" class="chip" data-wf="saved" aria-pressed="false">我收藏的人</button></div>
         <div class="web" id="web"><svg id="websvg" role="img" aria-label="賓客依產業分群的合作網絡圖"></svg><div class="wz"><button type="button" data-wz="+" aria-label="放大">＋</button><button type="button" data-wz="-" aria-label="縮小">－</button><button type="button" data-wz="0" id="wz0" aria-label="回到全覽" hidden>⟲</button></div></div>
         <div class="lg"><span><i style="background:var(--gold)"></i>與我有關</span><span><i style="background:#b79cff"></i>賓客之間</span><span><i style="background:var(--pink)"></i>選取中的連結</span><span><i style="background:repeating-linear-gradient(90deg,var(--gold) 0 4px,transparent 4px 7px)"></i>Lion 人脈圈</span></div><div class="lg" id="wclu"></div>
         <div id="webinfo"></div>
+      </div>
+      <button type="button" class="vip" data-egg><span class="ic">✦</span><span><span class="a">賓客限定・專屬體驗</span><br><span class="b">SENZFOR 大獅之夜專屬體驗版</span><br><span class="c">會議 → 知識 → Agent，一條企業成長路徑</span></span><span class="go">→</span></button>
+      <div class="card">
+        <h2>闊界媒合</h2>
+        <p class="hint" style="margin:0 0 6px">推薦合作對象・依你的「我正在尋找」與對方的「我能提供」智能配對。</p><p class="pnote in snote">桌次與座位安排由活動主辦單位規劃，如有座位相關問題，請洽活動主辦單位或現場報到處。</p>
+        <div id="recs"></div>
       </div>
     </div>
 
